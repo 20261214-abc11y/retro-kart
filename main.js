@@ -1,30 +1,32 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.174.0/build/three.module.js';
 import {
+  initAudio,
+  isSoundEnabled,
+  setSoundEnabled,
+  preloadBgm,
+  stopBgm,
+  startBgmForCourse,
+  sfx,
+} from './audio.js?v=3';
+import {
+  WORLD_SIZE,
+  TEX_SIZE,
   CUPS,
   COURSES,
   getCourseById,
+  getCupById,
   worldToCanvas,
   canvasToWorld,
-  buildCourseRuntime,
   disposeObject3D,
-} from './courses.js?v=2';
+} from './courses_data.js?v=3';
+import { buildCourseRuntime } from './courses_builder.js?v=3';
 
 // ==========================================
-// 1. 基本定数 & 記録保存（localStorage）
+// 1. 基本定数 & 記録保存（Ver 0.2の記録を引き継ぎ）
 // ==========================================
 const TOTAL_LAPS = 3;
+const KART_RADIUS = 1.65;
 const STORAGE_KEY = 'super_pocket_kart_records_v2';
-
-// くらやみつりばしBGM（BPM128）の自然ループ位置（秒）
-// 0:00〜0:15 がイントロ、0:15〜1:00（ちょうど24小節=45秒）を無限ループ！
-const BGM_CANDIDATES = [
-  './kurayami_bgm.mp3',
-  './kurayami_bgm.wav',
-  './kurayami_bgm.m4a',
-  './kurayami_bgm.ogg',
-];
-const BGM_LOOP_START = 15.0;
-const BGM_LOOP_END = 60.0;
 
 function loadRecords() {
   try {
@@ -97,183 +99,15 @@ const nextCourseBtn = document.getElementById('nextCourseBtn');
 const retryBtn = document.getElementById('retryBtn');
 const backToMenuBtn = document.getElementById('backToMenuBtn');
 
-// ==========================================
-// 3. サウンド＆シームレスBGMループ管理
-// ==========================================
-let audioCtx = null;
-let soundEnabled = true;
-
-let bgmRawBytes = null;       // 事前fetchした音声データ
-let bgmDecodedBuffer = null;  // デコード済みAudioBuffer
-let bgmFoundUrl = null;
-let bgmSource = null;
-let bgmGain = null;
-let bgmToken = 0;             // 非同期競合・二重再生防止トークン
-
-function initAudio() {
-  if (!audioCtx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) audioCtx = new AC();
-  }
-  if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
-  }
-}
-
-// 起動時にくらやみつりばしBGMファイルを自動検索して先読みしておく
-async function preloadKurayamiBgm() {
-  for (const url of BGM_CANDIDATES) {
-    try {
-      const res = await fetch(url);
-      if (res.ok) {
-        bgmRawBytes = await res.arrayBuffer();
-        bgmFoundUrl = url;
-        bgmStatusEl.textContent = `🎵 くらやみつりばしBGM 読み込みOK！ (${url.replace('./', '')})`;
-        bgmStatusEl.style.color = '#15803d';
-        return;
-      }
-    } catch (_) {}
-  }
-  bgmStatusEl.textContent = '🎵 BGMファイル(kurayami_bgm.mp3等)未配置（効果音のみで動作中）';
-  bgmStatusEl.style.color = '#64748b';
-}
-preloadKurayamiBgm();
-
-function stopBgm(fadeSec = 0.25) {
-  bgmToken++;
-  const src = bgmSource;
-  const gain = bgmGain;
-  bgmSource = null;
-  bgmGain = null;
-  if (!src) return;
-
-  try {
-    if (gain && audioCtx && fadeSec > 0) {
-      const now = audioCtx.currentTime;
-      gain.gain.cancelScheduledValues(now);
-      gain.gain.setValueAtTime(gain.gain.value, now);
-      gain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
-      setTimeout(() => {
-        try { src.stop(); src.disconnect(); } catch (_) {}
-        try { gain.disconnect(); } catch (_) {}
-      }, Math.ceil(fadeSec * 1000) + 40);
-    } else {
-      src.stop();
-      src.disconnect();
-      if (gain) gain.disconnect();
-    }
-  } catch (_) {}
-}
-
-async function startBgmForCourse(course) {
-  stopBgm(0.15);
-  if (course.bgmId !== 'kurayami') return;
-
-  const myToken = ++bgmToken;
-  initAudio();
-  if (!audioCtx) return;
-
-  // まだ先読みが終わっていない場合は再確認
-  if (!bgmDecodedBuffer && !bgmRawBytes) {
-    await preloadKurayamiBgm();
-  }
-  if (myToken !== bgmToken) return;
-  if (!bgmDecodedBuffer && !bgmRawBytes) return;
-
-  try {
-    if (!bgmDecodedBuffer) {
-      // slice(0)でArrayBufferの再利用安全性を確保
-      bgmDecodedBuffer = await audioCtx.decodeAudioData(bgmRawBytes.slice(0));
-    }
-    if (myToken !== bgmToken) return;
-
-    const src = audioCtx.createBufferSource();
-    const gain = audioCtx.createGain();
-    src.buffer = bgmDecodedBuffer;
-    src.loop = true;
-
-    // 曲長が十分ある場合は 0:15〜1:00 のBPM128グリッドで自然ループ！
-    if (bgmDecodedBuffer.duration > 55) {
-      src.loopStart = BGM_LOOP_START;
-      src.loopEnd = Math.min(BGM_LOOP_END, bgmDecodedBuffer.duration - 0.04);
-    } else {
-      src.loopStart = 0;
-      src.loopEnd = bgmDecodedBuffer.duration;
-    }
-
-    const now = audioCtx.currentTime;
-    const targetVol = soundEnabled ? 0.55 : 0.0001;
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(targetVol, now + 0.35);
-
-    src.connect(gain);
-    gain.connect(audioCtx.destination);
-    // 最初は 0:00 のイントロから再生開始！
-    src.start(0, 0);
-
-    bgmSource = src;
-    bgmGain = gain;
-  } catch (_) {
-    // デコード失敗時はゲームを止めずにSEのみで継続
-  }
-}
-
-function updateBgmMute() {
-  if (!bgmGain || !audioCtx) return;
-  const now = audioCtx.currentTime;
-  bgmGain.gain.cancelScheduledValues(now);
-  bgmGain.gain.setValueAtTime(bgmGain.gain.value, now);
-  bgmGain.gain.linearRampToValueAtTime(soundEnabled ? 0.55 : 0.0001, now + 0.12);
-}
-
-// 効果音（Web Audio API）
-function playTone(freq, endFreq, duration, type = 'square', vol = 0.12) {
-  if (!soundEnabled || !audioCtx) return;
-  const now = audioCtx.currentTime;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, now);
-  osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
-  gain.gain.setValueAtTime(vol, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.start(now);
-  osc.stop(now + duration);
-}
-
-const sfx = {
-  jump: () => playTone(260, 520, 0.14, 'triangle', 0.18),
-  boost: () => {
-    playTone(320, 920, 0.28, 'sawtooth', 0.12);
-    setTimeout(() => playTone(480, 1200, 0.22, 'triangle', 0.12), 70);
-  },
-  bump: () => playTone(140, 60, 0.15, 'sawtooth', 0.16),
-  fall: () => playTone(520, 110, 0.5, 'triangle', 0.16),
-  respawn: () => {
-    playTone(330, 660, 0.15, 'sine', 0.16);
-    setTimeout(() => playTone(660, 880, 0.14, 'sine', 0.14), 90);
-  },
-  count: () => playTone(440, 440, 0.16, 'square', 0.12),
-  go: () => playTone(880, 1040, 0.4, 'square', 0.15),
-  lap: () => {
-    playTone(587, 587, 0.1, 'square', 0.12);
-    setTimeout(() => playTone(880, 880, 0.25, 'square', 0.14), 100);
-  },
-  finish: () => {
-    [523, 659, 784, 1046].forEach((f, i) => {
-      setTimeout(() => playTone(f, f, 0.2, 'square', 0.13), i * 110);
-    });
-  },
-};
+// BGMファイルの事前読み込み開始
+preloadBgm(bgmStatusEl);
 
 // ==========================================
-// 4. Three.js シーン & カートモデル構築
+// 3. Three.js シーン & カートモデル構築
 // ==========================================
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setSize(window.innerWidth || 1, window.innerHeight || 1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
@@ -282,7 +116,7 @@ scene.fog = new THREE.Fog('#7dd3fc', 110, 310);
 
 const camera = new THREE.PerspectiveCamera(
   62,
-  window.innerWidth / window.innerHeight,
+  (window.innerWidth || 1) / (window.innerHeight || 1),
   0.5,
   480
 );
@@ -293,7 +127,7 @@ const dirLight = new THREE.DirectionalLight('#fffbe0', 1.2);
 dirLight.position.set(80, 140, 60);
 scene.add(dirLight);
 
-// カート3Dモデル（夜コースでも見やすい光るテールランプ付き！）
+// カート3Dモデル
 const kartRoot = new THREE.Group();
 const kartVisual = new THREE.Group();
 kartRoot.add(kartVisual);
@@ -334,13 +168,12 @@ for (const px of [-0.55, 0.55]) {
 const wheelGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.42, 12);
 wheelGeo.rotateZ(Math.PI / 2);
 const frontWheels = [];
-const wheelPositions = [
+for (const [wx, wy, wz, isFront] of [
   [-1.18, 0.48, -1.15, true],
   [1.18, 0.48, -1.15, true],
   [-1.25, 0.52, 1.05, false],
   [1.25, 0.52, 1.05, false],
-];
-for (const [wx, wy, wz, isFront] of wheelPositions) {
+]) {
   const w = new THREE.Mesh(wheelGeo, darkMat);
   w.position.set(wx, wy, wz);
   if (!isFront) w.scale.set(1.1, 1.1, 1.1);
@@ -369,7 +202,7 @@ kartRoot.add(shadowMesh);
 scene.add(kartRoot);
 
 // ==========================================
-// 5. パーティクル管理（火花・ダート・ターボ）
+// 4. パーティクル管理（火花・ダート・雪しぶき）
 // ==========================================
 const particles = [];
 const partGeo = new THREE.BoxGeometry(0.38, 0.38, 0.38);
@@ -391,7 +224,7 @@ function clearParticles() {
 }
 
 // ==========================================
-// 6. 入力管理（スマホマルチタッチ＋キーボード）
+// 5. 入力管理（スマホマルチタッチ＋キーボード）
 // ==========================================
 let autoGas = true;
 let touchSteer = 0;
@@ -471,13 +304,15 @@ autoBtn.addEventListener('click', () => {
   autoBtn.textContent = autoGas ? 'AUTO: ON' : 'AUTO: OFF';
   autoBtn.classList.toggle('active', autoGas);
   gasBtn.style.display = autoGas ? 'none' : 'flex';
+  sfx.uiToggle();
 });
 
 soundBtn.addEventListener('click', () => {
-  soundEnabled = !soundEnabled;
-  soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
-  soundBtn.classList.toggle('active', soundEnabled);
-  updateBgmMute();
+  const next = !isSoundEnabled();
+  setSoundEnabled(next);
+  soundBtn.textContent = next ? '🔊' : '🔇';
+  soundBtn.classList.toggle('active', next);
+  if (next) sfx.uiToggle();
 });
 
 const keys = {};
@@ -490,7 +325,7 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 // ==========================================
-// 7. コースロード・レース＆カップ進行管理
+// 6. コースロード・レース＆カップ進行管理
 // ==========================================
 let currentRuntime = null;
 let gamePhase = 'menu'; // 'menu' | 'countdown' | 'racing' | 'finish'
@@ -501,12 +336,12 @@ let passedSection = 0;
 let countdownTimers = [];
 let bannerTimer = null;
 
-// カップ戦／フリーランの進行状態
 const session = {
   mode: 'cup',       // 'cup' | 'free'
   cupId: CUPS[0].id,
   cupCourseIdx: 0,
-  cupTimes: [],      // 各コースのクリアタイム
+  cupTimes: [],
+  cupCompleted: false,
   courseId: COURSES[0].id,
 };
 
@@ -517,6 +352,8 @@ const kart = {
   vy: 0,
   angle: 0,
   speed: 0,
+  knockVx: 0,
+  knockVz: 0,
   driftDir: 0,
   driftCharge: 0,
   boostTimer: 0,
@@ -561,7 +398,6 @@ function loadCourse(courseId) {
   const c = currentRuntime.course;
   scene.add(currentRuntime.worldGroup);
 
-  // コースの空・霧・太陽光を切り替え
   scene.background.set(c.skyColor);
   scene.fog.color.set(c.fogColor);
   scene.fog.near = c.fogNear;
@@ -584,6 +420,8 @@ function resetKartToStart() {
   kart.vy = 0;
   kart.angle = currentRuntime.startAngle;
   kart.speed = 0;
+  kart.knockVx = 0;
+  kart.knockVz = 0;
   kart.driftDir = 0;
   kart.driftCharge = 0;
   kart.boostTimer = 0;
@@ -627,7 +465,6 @@ function startRace(courseId) {
   loadCourse(courseId);
   gamePhase = 'countdown';
 
-  // カウントダウン開始と同時にくらやみつりばしBGMのイントロを流し始める！
   startBgmForCourse(currentRuntime.course);
 
   showBanner('3', 850);
@@ -642,15 +479,15 @@ function startRace(courseId) {
 }
 
 // ==========================================
-// 8. メニュー＆リザルト画面の描画
+// 7. メニュー＆リザルト画面（全ボタン効果音つき！）
 // ==========================================
 function renderMenu() {
-  // カップ一覧
+  // カップ一覧（第1リーフカップ・第2レインカップ）
   cupList.innerHTML = '';
   for (const cup of CUPS) {
     const bestCup = records.cups[cup.id];
     const div = document.createElement('div');
-    div.className = 'cup-card';
+    div.className = `cup-card ${cup.cardClass || ''}`;
 
     const pillsHtml = cup.courseIds.map((cid, idx) => {
       const c = getCourseById(cid);
@@ -669,38 +506,50 @@ function renderMenu() {
         <div class="cup-best">BEST ${formatTime(bestCup)}</div>
       </div>
       <div class="cup-course-pills">${pillsHtml}</div>
-      <button class="primary-btn" data-cup-id="${cup.id}">🏆 カップをスタート！</button>
+      <button class="primary-btn ${cup.btnClass || ''}">🏆 ${cup.name}をスタート！</button>
     `;
 
     div.querySelector('button').addEventListener('click', () => {
+      sfx.uiConfirm();
       session.mode = 'cup';
       session.cupId = cup.id;
       session.cupCourseIdx = 0;
       session.cupTimes = [];
+      session.cupCompleted = false;
       startRace(cup.courseIds[0]);
     });
     cupList.appendChild(div);
   }
 
-  // コース個別一覧
+  // コース個別選択（カップごとにグループ見出し付きで6コース表示）
   courseList.innerHTML = '';
-  for (const c of COURSES) {
-    const best = records.courses[c.id];
-    const btn = document.createElement('button');
-    btn.className = 'course-item';
-    btn.innerHTML = `
-      <div>
-        <div class="course-item-title">${c.icon} ${c.cupNumber}-${c.courseNumber} ${c.name}</div>
-        <div class="course-item-meta">${c.difficulty} ｜ ${c.shortDesc}</div>
-        <div class="course-item-meta" style="color:#b45309; font-weight:800;">BEST: ${formatTime(best)}</div>
-      </div>
-      <span class="course-play-badge">走る ▶</span>
-    `;
-    btn.addEventListener('click', () => {
-      session.mode = 'free';
-      startRace(c.id);
-    });
-    courseList.appendChild(btn);
+  for (const cup of CUPS) {
+    const header = document.createElement('div');
+    header.className = 'course-group-title';
+    header.textContent = `${cup.icon} ${cup.label}：${cup.name}`;
+    courseList.appendChild(header);
+
+    for (const cid of cup.courseIds) {
+      const c = getCourseById(cid);
+      const best = records.courses[c.id];
+      const btn = document.createElement('button');
+      btn.className = 'course-item';
+      btn.innerHTML = `
+        <div>
+          <div class="course-item-title">${c.icon} ${c.cupNumber}-${c.courseNumber} ${c.name}</div>
+          <div class="course-item-meta">${c.difficulty} ｜ ${c.shortDesc}</div>
+          <div class="course-item-meta" style="color:#b45309; font-weight:800;">BEST: ${formatTime(best)}</div>
+        </div>
+        <span class="course-play-badge">走る ▶</span>
+      `;
+      btn.addEventListener('click', () => {
+        sfx.uiConfirm();
+        session.mode = 'free';
+        session.cupCompleted = false;
+        startRace(c.id);
+      });
+      courseList.appendChild(btn);
+    }
   }
 }
 
@@ -720,7 +569,6 @@ function openMenu() {
 function showFinishResult() {
   const c = currentRuntime.course;
 
-  // コース別ベスト更新チェック
   const prevBest = records.courses[c.id];
   let isNewCourseBest = false;
   if (prevBest === undefined || raceTime < prevBest) {
@@ -730,11 +578,12 @@ function showFinishResult() {
   }
 
   if (session.mode === 'cup') {
-    const cup = CUPS.find((x) => x.id === session.cupId) || CUPS[0];
+    const cup = getCupById(session.cupId);
     session.cupTimes[session.cupCourseIdx] = raceTime;
     const isLastCourse = session.cupCourseIdx >= cup.courseIds.length - 1;
 
     if (!isLastCourse) {
+      session.cupCompleted = false;
       const nextCourse = getCourseById(cup.courseIds[session.cupCourseIdx + 1]);
       resultTitle.textContent = `🏁 第${session.cupCourseIdx + 1}コース クリア！`;
       resultSub.innerHTML = `<div style="font-weight:800; color:#334155;">${c.icon} ${c.name}</div>`;
@@ -747,7 +596,7 @@ function showFinishResult() {
       nextCourseBtn.classList.remove('hidden');
       retryBtn.textContent = 'このコースをやり直す';
     } else {
-      // カップ全3コース制覇！
+      session.cupCompleted = true;
       const totalSec = session.cupTimes.reduce((sum, t) => sum + t, 0);
       const prevCupBest = records.cups[cup.id];
       let isNewCupBest = false;
@@ -779,10 +628,10 @@ function showFinishResult() {
         <div class="result-row"><span>カップ自己ベスト</span><span>${formatTime(records.cups[cup.id])}</span></div>
       `;
       nextCourseBtn.classList.add('hidden');
-      retryBtn.textContent = '🏆 もういちどカップに挑戦！';
+      retryBtn.textContent = `🏆 もういちど${cup.name}に挑戦！`;
     }
   } else {
-    // フリーラン結果
+    session.cupCompleted = false;
     resultTitle.textContent = '🏁 ゴール！！';
     resultSub.innerHTML = `<div style="font-weight:800; color:#334155;">${c.icon} ${c.name}</div>`;
     resultDetails.innerHTML = `
@@ -798,25 +647,36 @@ function showFinishResult() {
   overlay.classList.remove('hidden');
 }
 
-// タブ＆ボタンイベント
+// メニュー＆リザルトボタンにすべて効果音を設定！
 tabCup.addEventListener('click', () => {
+  sfx.uiSelect();
   tabCup.classList.add('active');
   tabFree.classList.remove('active');
   cupPanel.classList.remove('hidden');
   freePanel.classList.add('hidden');
 });
+
 tabFree.addEventListener('click', () => {
+  sfx.uiSelect();
   tabFree.classList.add('active');
   tabCup.classList.remove('active');
   freePanel.classList.remove('hidden');
   cupPanel.classList.add('hidden');
 });
 
-menuBtn.addEventListener('click', openMenu);
-backToMenuBtn.addEventListener('click', openMenu);
+menuBtn.addEventListener('click', () => {
+  sfx.uiBack();
+  openMenu();
+});
+
+backToMenuBtn.addEventListener('click', () => {
+  sfx.uiBack();
+  openMenu();
+});
 
 nextCourseBtn.addEventListener('click', () => {
-  const cup = CUPS.find((x) => x.id === session.cupId) || CUPS[0];
+  sfx.uiConfirm();
+  const cup = getCupById(session.cupId);
   session.cupCourseIdx++;
   if (session.cupCourseIdx < cup.courseIds.length) {
     startRace(cup.courseIds[session.cupCourseIdx]);
@@ -824,27 +684,28 @@ nextCourseBtn.addEventListener('click', () => {
 });
 
 retryBtn.addEventListener('click', () => {
-  if (session.mode === 'cup') {
-    const cup = CUPS.find((x) => x.id === session.cupId) || CUPS[0];
-    if (session.cupCourseIdx >= cup.courseIds.length - 1 && nextCourseBtn.classList.contains('hidden')) {
-      // カップ全制覇後の再挑戦は第1コースから
-      session.cupCourseIdx = 0;
-      session.cupTimes = [];
-      startRace(cup.courseIds[0]);
-      return;
-    }
+  sfx.uiConfirm();
+  if (session.mode === 'cup' && session.cupCompleted) {
+    const cup = getCupById(session.cupId);
+    session.cupCourseIdx = 0;
+    session.cupTimes = [];
+    session.cupCompleted = false;
+    startRace(cup.courseIds[0]);
+    return;
   }
   startRace(session.courseId);
 });
 
 // ==========================================
-// 9. ラップ進行・落下復帰・物理更新ループ
+// 8. 落下復帰・障害物当たり判定・ラップ進行
 // ==========================================
 function triggerFallOut() {
   kart.falling = true;
   kart.fallTimer = 0;
   kart.vy = -5;
   kart.speed *= 0.45;
+  kart.knockVx = 0;
+  kart.knockVz = 0;
   kart.driftDir = 0;
   kart.driftCharge = 0;
   kart.boostTimer = 0;
@@ -865,6 +726,8 @@ function respawnOnBridge() {
   kart.vy = 0;
   kart.angle = Math.atan2(-(pB.x - pA.x), -(pB.z - pA.z));
   kart.speed = 10;
+  kart.knockVx = 0;
+  kart.knockVz = 0;
   kart.falling = false;
   kart.fallTimer = 0;
   kart.respawnGrace = 0.45;
@@ -874,9 +737,61 @@ function respawnOnBridge() {
   sfx.respawn();
 }
 
+// 雪だるまなど障害物との当たり判定＆雪しぶき演出
+function resolveObstacleCollisions() {
+  const obsList = currentRuntime.obstacles;
+  if (!obsList || obsList.length === 0) return;
+  if (kart.y > 4.2) return;
+
+  const limit = WORLD_SIZE / 2 - 15;
+  for (const obs of obsList) {
+    const dx = kart.x - obs.x;
+    const dz = kart.z - obs.z;
+    const minDist = KART_RADIUS + obs.radius;
+    const distSq = dx * dx + dz * dz;
+
+    if (distSq < minDist * minDist) {
+      const dist = Math.sqrt(distSq) || 0.001;
+      const nx = dx / dist;
+      const nz = dz / dist;
+
+      // 確実に外側へ押し出して挟まり防止
+      kart.x = Math.max(-limit, Math.min(limit, obs.x + nx * (minDist + 0.16)));
+      kart.z = Math.max(-limit, Math.min(limit, obs.z + nz * (minDist + 0.16)));
+
+      // 弾かれノックバック＆減速
+      kart.knockVx = nx * 19;
+      kart.knockVz = nz * 19;
+      kart.speed = Math.min(kart.speed * 0.35, 14);
+      kart.driftDir = 0;
+      kart.driftCharge = 0;
+
+      // 雪だるまをボヨヨン揺らす！
+      obs.hitTimer = 0.6;
+
+      if (kart.bumpCooldown <= 0) {
+        sfx.snowmanHit();
+        kart.bumpCooldown = 0.24;
+        for (let k = 0; k < 8; k++) {
+          spawnParticle(
+            obs.x + (Math.random() - 0.5) * 2.2,
+            1.6 + Math.random() * 2.2,
+            obs.z + (Math.random() - 0.5) * 2.2,
+            k % 3 === 0 ? '#bae6fd' : '#ffffff',
+            (Math.random() - 0.5) * 14,
+            4 + Math.random() * 7,
+            (Math.random() - 0.5) * 14,
+            0.42
+          );
+        }
+      }
+    }
+  }
+}
+
 function updateLapProgress(nearestIdx) {
   const totalPts = currentRuntime.trackPoints.length;
-  const section = Math.floor((nearestIdx / totalPts) * 4); // 0, 1, 2, 3
+  const section = Math.floor((nearestIdx / totalPts) * 4);
 
   if (section === passedSection + 1) {
     passedSection = section;
@@ -906,7 +821,7 @@ function drawMinimap() {
   currentRuntime.drawMinimapTrack(mmCtx);
 
   mmCtx.save();
-  mmCtx.scale(128 / 1024, 128 / 1024);
+  mmCtx.scale(128 / TEX_SIZE, 128 / TEX_SIZE);
   const p = worldToCanvas(kart.x, kart.z);
   mmCtx.fillStyle = '#ff1744';
   mmCtx.strokeStyle = '#ffffff';
@@ -918,8 +833,14 @@ function drawMinimap() {
   mmCtx.restore();
 }
 
+// ==========================================
+// 9. メイン更新ループ
+// ==========================================
 function update(dt) {
   if (!currentRuntime) return;
+
+  // 風車回転・降雪・雪だるまの揺れアニメーションを更新
+  currentRuntime.updateScenery(dt);
 
   let steerInput = touchSteer;
   if (keys['ArrowLeft'] || keys['KeyA']) steerInput = -1;
@@ -936,7 +857,6 @@ function update(dt) {
     if (kart.respawnGrace > 0) kart.respawnGrace -= dt;
 
     if (kart.falling) {
-      // 奈落への落下アニメーション → 自動復帰
       kart.fallTimer += dt;
       kart.y += kart.vy * dt;
       kart.vy -= 36 * dt;
@@ -953,16 +873,13 @@ function update(dt) {
       const surface = currentRuntime.getSurfaceType(kart.x, kart.z);
       const nearest = currentRuntime.findNearestTrackPoint(kart.x, kart.z);
 
-      // 安全な路面上にいるときだけ復帰ポイントを記録
       if (surface === 'road' || surface === 'boost') {
         kart.lastSafeIdx = nearest.index;
       }
 
-      // くらやみつりばし：橋から完全に落ちた判定
       if (surface === 'abyss' && kart.y <= 0.15 && kart.respawnGrace <= 0) {
         triggerFallOut();
       } else {
-        // ダッシュパネル判定
         if (surface === 'boost' && kart.boostTimer < 0.8) {
           kart.boostTimer = 1.15;
           sfx.boost();
@@ -1037,11 +954,15 @@ function update(dt) {
           kart.angle -= steerInput * 2.15 * speedFactor * dirSign * dt;
         }
 
-        // 移動＆壁判定
+        // 移動＋雪だるま弾かれノックバック減衰
         const fx = -Math.sin(kart.angle);
         const fz = -Math.cos(kart.angle);
-        const nextX = kart.x + fx * kart.speed * dt;
-        const nextZ = kart.z + fz * kart.speed * dt;
+        const nextX = kart.x + (fx * kart.speed + kart.knockVx) * dt;
+        const nextZ = kart.z + (fz * kart.speed + kart.knockVz) * dt;
+
+        const knockDecay = Math.pow(0.015, dt);
+        kart.knockVx *= knockDecay;
+        kart.knockVz *= knockDecay;
 
         if (kart.bumpCooldown > 0) kart.bumpCooldown -= dt;
 
@@ -1049,6 +970,8 @@ function update(dt) {
           kart.x -= Math.sign(kart.x) * 1.2;
           kart.z -= Math.sign(kart.z) * 1.2;
           kart.speed *= -0.35;
+          kart.knockVx = 0;
+          kart.knockVz = 0;
           if (kart.bumpCooldown <= 0) {
             sfx.bump();
             kart.bumpCooldown = 0.25;
@@ -1057,6 +980,9 @@ function update(dt) {
           kart.x = nextX;
           kart.z = nextZ;
         }
+
+        // 雪だるま障害物との当たり判定チェック！
+        resolveObstacleCollisions();
 
         // ジャンプ重力
         if (kart.y > 0 || kart.vy > 0) {
@@ -1068,7 +994,7 @@ function update(dt) {
           }
         }
 
-        // パーティクル演出
+        // パーティクル演出（テーマごとに色分け！）
         if (kart.y === 0) {
           if (kart.driftDir !== 0 && kart.driftCharge > 0.25) {
             const sparkColor = kart.driftCharge > 1.55 ? '#ff6d00' : (kart.driftCharge > 0.7 ? '#38bdf8' : '#ffffff');
@@ -1083,7 +1009,11 @@ function update(dt) {
               0.24
             );
           } else if (surface === 'grass' && Math.abs(kart.speed) > 10 && Math.random() < 0.5) {
-            const dustColor = currentRuntime.course.theme === 'forest' ? '#86efac' : '#a3e635';
+            const theme = currentRuntime.course.theme;
+            let dustColor = '#a3e635';
+            if (theme === 'snow') dustColor = '#ffffff';
+            else if (theme === 'forest') dustColor = '#86efac';
+            else if (theme === 'meadow') dustColor = '#bef264';
             spawnParticle(
               kart.x - fx * 1.3 + (Math.random() - 0.5) * 1.2,
               0.3,
@@ -1118,7 +1048,6 @@ function update(dt) {
       kart.x += -Math.sin(kart.angle) * kart.speed * dt;
       kart.z += -Math.cos(kart.angle) * kart.speed * dt;
     } else if (gamePhase === 'menu') {
-      // メニュー表示中は背景カメラがゆっくりコースを眺める演出
       camState.angle += dt * 0.2;
     }
   }
@@ -1204,16 +1133,17 @@ function animate(now) {
   renderer.render(scene, camera);
 }
 
-// 画面回転＆リサイズ対応
 function handleResize() {
-  camera.aspect = window.innerWidth / window.innerHeight;
+  const w = window.innerWidth || 1;
+  const h = window.innerHeight || 1;
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(w, h);
 }
 window.addEventListener('resize', handleResize);
 window.addEventListener('orientationchange', () => setTimeout(handleResize, 200));
 
-// 初期起動：第1コースを背景にロードしてメニューを表示
+// 初期起動
 loadCourse(COURSES[0].id);
 openMenu();
 requestAnimationFrame(animate);
