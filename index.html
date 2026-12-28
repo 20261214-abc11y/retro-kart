@@ -17,8 +17,9 @@
       padding: 0;
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
-      background: #48b0ff;
+      background: #1e293b;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       touch-action: none;
     }
@@ -34,49 +35,59 @@
       top: env(safe-area-inset-top, 0px);
       left: 0;
       right: 0;
-      padding: 10px 12px;
+      padding: 8px 10px;
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
+      gap: 6px;
       pointer-events: none;
       z-index: 10;
     }
     .hud-box {
-      background: rgba(0, 0, 0, 0.55);
+      background: rgba(0, 0, 0, 0.58);
       color: #fff;
-      border: 2px solid rgba(255, 255, 255, 0.7);
+      border: 2px solid rgba(255, 255, 255, 0.72);
       border-radius: 12px;
-      padding: 6px 12px;
+      padding: 5px 10px;
       font-weight: 900;
-      text-shadow: 0 2px 3px rgba(0,0,0,0.8);
+      text-shadow: 0 2px 3px rgba(0,0,0,0.85);
+      min-width: 112px;
+    }
+    #courseBadge {
+      font-size: 11px;
+      color: #a5f3fc;
+      margin-bottom: 2px;
+      white-space: nowrap;
     }
     #lapText {
-      font-size: 20px;
+      font-size: 18px;
       color: #ffe600;
       line-height: 1.1;
     }
     #timeText {
-      font-size: 16px;
+      font-size: 15px;
       font-variant-numeric: tabular-nums;
     }
     #speedText {
-      font-size: 13px;
+      font-size: 12px;
       color: #7ef9ff;
     }
 
     /* 上部中央ボタン */
     #topControls {
       display: flex;
-      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 5px;
       pointer-events: auto;
     }
     .mini-btn {
-      background: rgba(0, 0, 0, 0.6);
+      background: rgba(0, 0, 0, 0.65);
       color: #fff;
       border: 2px solid rgba(255,255,255,0.75);
       border-radius: 20px;
-      padding: 6px 10px;
-      font-size: 12px;
+      padding: 5px 9px;
+      font-size: 11px;
       font-weight: 800;
       cursor: pointer;
     }
@@ -87,12 +98,13 @@
 
     /* ミニマップ */
     #minimapWrap {
-      background: rgba(0, 0, 0, 0.5);
+      background: rgba(0, 0, 0, 0.55);
       border: 2px solid rgba(255,255,255,0.75);
       border-radius: 12px;
       padding: 4px;
-      width: 96px;
-      height: 96px;
+      width: 88px;
+      height: 88px;
+      flex-shrink: 0;
     }
     #minimap {
       width: 100%;
@@ -100,21 +112,21 @@
       display: block;
     }
 
-    /* 中央メッセージ（カウントダウンなど） */
+    /* 中央バナー（カウントダウン・コースアウトなど） */
     #centerBanner {
       position: fixed;
       top: 38%;
       left: 50%;
       transform: translate(-50%, -50%);
-      font-size: 56px;
+      font-size: 46px;
       font-weight: 900;
       color: #fff200;
-      text-shadow: 0 4px 0 #d94600, 0 8px 20px rgba(0,0,0,0.6);
+      text-shadow: 0 4px 0 #d94600, 0 8px 20px rgba(0,0,0,0.75);
       pointer-events: none;
       z-index: 20;
       text-align: center;
       white-space: nowrap;
-      transition: transform 0.15s ease;
+      transition: transform 0.14s ease;
     }
 
     /* 下部スマホコントローラー */
@@ -123,21 +135,19 @@
       left: 0;
       right: 0;
       bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
-      padding: 0 16px;
+      padding: 0 14px;
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
       pointer-events: none;
       z-index: 15;
     }
-
-    /* 左：ハンドルパッド（指を滑らせても操作できる） */
     #steerPad {
       pointer-events: auto;
-      width: 170px;
-      height: 82px;
-      background: rgba(0, 0, 0, 0.45);
-      border: 3px solid rgba(255, 255, 255, 0.75);
+      width: 168px;
+      height: 80px;
+      background: rgba(0, 0, 0, 0.48);
+      border: 3px solid rgba(255, 255, 255, 0.78);
       border-radius: 42px;
       display: flex;
       overflow: hidden;
@@ -149,7 +159,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 32px;
+      font-size: 30px;
       color: rgba(255, 255, 255, 0.85);
       font-weight: 900;
       transition: background 0.08s;
@@ -162,12 +172,11 @@
       color: #fff;
     }
 
-    /* 右：アクションボタン群 */
     #rightBtns {
       pointer-events: auto;
       display: flex;
       align-items: flex-end;
-      gap: 10px;
+      gap: 9px;
       touch-action: none;
     }
     .action-btn {
@@ -179,28 +188,28 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      text-shadow: 0 2px 3px rgba(0,0,0,0.6);
+      text-shadow: 0 2px 3px rgba(0,0,0,0.65);
       box-shadow: 0 4px 12px rgba(0,0,0,0.35);
       touch-action: none;
     }
     #backBtn {
-      width: 60px;
-      height: 60px;
-      background: rgba(220, 38, 38, 0.75);
-      font-size: 12px;
+      width: 58px;
+      height: 58px;
+      background: rgba(220, 38, 38, 0.78);
+      font-size: 11px;
     }
     #gasBtn {
-      width: 72px;
-      height: 72px;
-      background: rgba(22, 163, 74, 0.8);
-      font-size: 14px;
-      display: none; /* オートアクセルOFF時のみ表示 */
+      width: 70px;
+      height: 70px;
+      background: rgba(22, 163, 74, 0.82);
+      font-size: 13px;
+      display: none;
     }
     #driftBtn {
-      width: 88px;
-      height: 88px;
-      background: rgba(234, 88, 12, 0.82);
-      font-size: 14px;
+      width: 86px;
+      height: 86px;
+      background: rgba(234, 88, 12, 0.85);
+      font-size: 13px;
       line-height: 1.15;
     }
     .action-btn.pressed {
@@ -208,84 +217,269 @@
       filter: brightness(1.25);
     }
 
-    /* スタート / ゴール画面オーバーレイ */
+    /* メニュー / リザルトオーバーレイ */
     #overlay {
       position: fixed;
       inset: 0;
-      background: rgba(0, 20, 50, 0.72);
+      background: rgba(8, 18, 38, 0.78);
+      backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
       justify-content: center;
       z-index: 30;
-      padding: 20px;
+      padding: 14px;
+      touch-action: pan-y;
     }
     .card {
       background: linear-gradient(180deg, #ffffff 0%, #eef6ff 100%);
       border: 4px solid #f59e0b;
-      border-radius: 24px;
-      padding: 24px 20px;
-      max-width: 360px;
+      border-radius: 22px;
+      padding: 18px 16px;
+      max-width: 400px;
       width: 100%;
+      max-height: 90dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       text-align: center;
-      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+      box-shadow: 0 12px 34px rgba(0,0,0,0.55);
       color: #1e293b;
+      touch-action: pan-y;
     }
     .card h1 {
-      margin: 0 0 8px;
-      font-size: 26px;
+      margin: 0 0 4px;
+      font-size: 24px;
       color: #dc2626;
       text-shadow: 0 2px 0 #fde047;
     }
-    .card p {
-      margin: 8px 0;
+    .version-tag {
+      display: inline-block;
+      background: #1e293b;
+      color: #fde047;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    /* モード切替タブ */
+    .mode-tabs {
+      display: flex;
+      background: #dbeafe;
+      border-radius: 14px;
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+    .mode-tab {
+      flex: 1;
+      border: none;
+      background: transparent;
+      border-radius: 10px;
+      padding: 9px 6px;
       font-size: 14px;
-      line-height: 1.5;
+      font-weight: 900;
+      color: #334155;
+      cursor: pointer;
     }
-    .tips {
-      background: #fffbeb;
-      border: 2px dashed #f59e0b;
-      border-radius: 12px;
-      padding: 10px;
-      margin: 12px 0 18px;
-      font-size: 13px;
+    .mode-tab.active {
+      background: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+    }
+
+    /* カップカード */
+    .cup-card {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border: 3px solid #f59e0b;
+      border-radius: 16px;
+      padding: 12px;
       text-align: left;
+      margin-bottom: 10px;
     }
-    .start-btn {
+    .cup-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .cup-name {
+      font-size: 17px;
+      font-weight: 900;
+      color: #92400e;
+    }
+    .cup-best {
+      font-size: 11px;
+      font-weight: 800;
+      background: #ffffff;
+      color: #b45309;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid #fcd34d;
+    }
+    .cup-course-pills {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+    .course-pill {
+      background: rgba(255,255,255,0.85);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #1e293b;
+    }
+
+    /* フリーラン（コース一覧） */
+    .course-item {
+      width: 100%;
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-align: left;
+      cursor: pointer;
+      color: #1e293b;
+    }
+    .course-item:active {
+      transform: scale(0.98);
+      border-color: #2563eb;
+    }
+    .course-item-title {
+      font-size: 15px;
+      font-weight: 900;
+    }
+    .course-item-meta {
+      font-size: 11px;
+      color: #475569;
+      margin-top: 2px;
+    }
+    .course-play-badge {
+      background: #ef4444;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 6px 12px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    /* 操作説明＆BGM状態 */
+    .tips {
+      background: #f8fafc;
+      border: 2px dashed #94a3b8;
+      border-radius: 12px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      font-size: 12px;
+      line-height: 1.45;
+      text-align: left;
+      color: #334155;
+    }
+    #bgmStatus {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 8px;
+      font-weight: 700;
+    }
+
+    /* ボタン共通 */
+    .primary-btn {
       background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
       color: #fff;
       border: 3px solid #fef08a;
       border-radius: 999px;
-      padding: 14px 32px;
-      font-size: 20px;
+      padding: 12px 20px;
+      font-size: 17px;
       font-weight: 900;
       width: 100%;
       cursor: pointer;
-      box-shadow: 0 5px 0 #7f1d1d;
+      box-shadow: 0 4px 0 #7f1d1d;
     }
-    .start-btn:active {
-      transform: translateY(3px);
+    .primary-btn:active {
+      transform: translateY(2px);
       box-shadow: 0 2px 0 #7f1d1d;
+    }
+    .secondary-btn {
+      background: #e2e8f0;
+      color: #1e293b;
+      border: 2px solid #94a3b8;
+      border-radius: 999px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 800;
+      width: 100%;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    /* 結果表示エリア */
+    .result-box {
+      background: #f8fafc;
+      border: 2px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 12px;
+      margin: 12px 0;
+      font-size: 14px;
+      line-height: 1.6;
+      text-align: left;
+    }
+    .result-row {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px dashed #cbd5e1;
+      padding: 4px 0;
+      font-weight: 700;
+    }
+    .result-row:last-child {
+      border-bottom: none;
+    }
+    .rank-badge {
+      display: inline-block;
+      font-size: 28px;
+      font-weight: 900;
+      color: #ea580c;
+      background: #fef08a;
+      border: 3px solid #f59e0b;
+      border-radius: 14px;
+      padding: 4px 18px;
+      margin: 6px 0;
+    }
+    .hidden {
+      display: none !important;
     }
 
     @media (max-width: 390px) {
-      #steerPad { width: 150px; height: 74px; }
-      #driftBtn { width: 78px; height: 78px; font-size: 13px; }
-      #minimapWrap { width: 82px; height: 82px; }
+      #steerPad { width: 148px; height: 72px; }
+      #driftBtn { width: 76px; height: 76px; font-size: 12px; }
+      #minimapWrap { width: 78px; height: 78px; }
+      #centerBanner { font-size: 38px; }
     }
   </style>
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
 
-  <!-- 上部表示 -->
+  <!-- 上部HUD -->
   <div id="hud">
     <div class="hud-box">
+      <div id="courseBadge">CUP 1-1</div>
       <div id="lapText">LAP 1 / 3</div>
       <div id="timeText">00:00.00</div>
       <div id="speedText">0 km/h</div>
     </div>
 
     <div id="topControls">
+      <button id="menuBtn" class="mini-btn">🏠 MENU</button>
       <button id="autoBtn" class="mini-btn active">AUTO: ON</button>
       <button id="soundBtn" class="mini-btn active">🔊</button>
     </div>
@@ -298,7 +492,7 @@
   <!-- 中央カウントダウン・演出文字 -->
   <div id="centerBanner"></div>
 
-  <!-- スマホ操作パネル -->
+  <!-- 下部スマホ操作パネル -->
   <div id="controls">
     <div id="steerPad">
       <div id="leftHalf" class="steer-half left">◀</div>
@@ -312,1093 +506,48 @@
     </div>
   </div>
 
-  <!-- タイトル / ゴール画面 -->
+  <!-- メニュー & リザルト画面 -->
   <div id="overlay">
-    <div class="card">
-      <h1 id="overlayTitle">🏎️ POCKET KART</h1>
-      <p id="overlayDesc">スマホで遊べる2.5Dカートレース Ver 0.1</p>
-      <div class="tips" id="overlayTips">
-        <b>🎮 あそびかた</b><br>
-        ・左の <b>◀ ▶</b> でハンドル（指を滑らせてもOK）<br>
-        ・最初は<b>自動アクセルON</b>でラクラク操作！<br>
-        ・曲がりながら <b>DRIFT</b> 長押し→火花が出たら離して<b>ターボ加速！</b><br>
-        ・コースの<b>虹色パネル</b>を踏むと急加速！
+    <!-- 1) メインメニュー -->
+    <div class="card" id="menuView">
+      <h1>🏎️ SUPER POCKET KART</h1>
+      <div class="version-tag">Ver 0.2 — カップ＆3コース対応</div>
+
+      <div class="mode-tabs">
+        <button id="tabCup" class="mode-tab active">🏆 カップ戦</button>
+        <button id="tabFree" class="mode-tab">🗺️ コース選択</button>
       </div>
-      <button id="startBtn" class="start-btn">レーススタート！</button>
+
+      <!-- カップ戦パネル（JSで生成） -->
+      <div id="cupPanel">
+        <div id="cupList"></div>
+      </div>
+
+      <!-- フリーラン（コース個別選択）パネル（JSで生成） -->
+      <div id="freePanel" class="hidden">
+        <div id="courseList"></div>
+      </div>
+
+      <div class="tips">
+        <b>🎮 操作のコツ</b><br>
+        ・左の <b>◀ ▶</b> でハンドル（指スライド対応）<br>
+        ・曲がりながら <b>DRIFT</b> 長押し→火花で離すと<b>ミニターボ！</b><br>
+        ・<b>くらやみつりばし</b>は落ちると自動で橋に戻ります！
+      </div>
+      <div id="bgmStatus">🎵 BGM準備OK</div>
+    </div>
+
+    <!-- 2) ゴール / カップ結果画面 -->
+    <div class="card hidden" id="resultView">
+      <h1 id="resultTitle">🏁 ゴール！！</h1>
+      <div id="resultSub"></div>
+      <div id="resultDetails" class="result-box"></div>
+      <button id="nextCourseBtn" class="primary-btn hidden">次のコースへ進む！ ▶</button>
+      <button id="retryBtn" class="primary-btn">もういちど走る！</button>
+      <button id="backToMenuBtn" class="secondary-btn">🏠 メニューにもどる</button>
     </div>
   </div>
 
-  <script type="module">
-    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.174.0/build/three.module.js';
-
-    // ==========================================
-    // 1. 基本設定 & コース座標の定義
-    // ==========================================
-    const WORLD_SIZE = 320;
-    const TEX_SIZE = 1024;
-    const TOTAL_LAPS = 3;
-
-    // マリオサーキット風の閉じたコース（1024x1024のCanvas座標）
-    const controlPoints = [
-      [830, 620], // 0: スタートストレート下
-      [830, 320], // 1: スタートストレート上
-      [760, 150], // 2: 第1コーナー
-      [520, 140], // 3: 北ストレート
-      [240, 160], // 4: 北西コーナー
-      [150, 280], // 5: 西側
-      [180, 460], // 6: シケイン入口
-      [380, 480], // 7: 中央へ張り出し
-      [500, 560], // 8: ヘアピン頂点
-      [380, 680], // 9: ヘアピン出口
-      [190, 720], // 10: 南西コーナー入口
-      [230, 860], // 11: 南西コーナー出口
-      [520, 880], // 12: 南ストレート
-      [780, 850], // 13: 最終コーナー
-    ];
-
-    // Catmull-Rom曲線で滑らかなコース点列を作る
-    function buildSmoothLoop(pts, subdivisions = 20) {
-      const result = [];
-      const n = pts.length;
-      for (let i = 0; i < n; i++) {
-        const p0 = pts[(i - 1 + n) % n];
-        const p1 = pts[i];
-        const p2 = pts[(i + 1) % n];
-        const p3 = pts[(i + 2) % n];
-        for (let s = 0; s < subdivisions; s++) {
-          const t = s / subdivisions;
-          const t2 = t * t;
-          const t3 = t2 * t;
-          const x = 0.5 * (
-            (2 * p1[0]) +
-            (-p0[0] + p2[0]) * t +
-            (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 +
-            (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3
-          );
-          const y = 0.5 * (
-            (2 * p1[1]) +
-            (-p0[1] + p2[1]) * t +
-            (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
-            (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3
-          );
-          result.push({ x, y });
-        }
-      }
-      return result;
-    }
-
-    const trackPoints = buildSmoothLoop(controlPoints, 20);
-    const boostIndices = [42, 130, 232]; // ダッシュパネルを置く位置
-
-    function canvasToWorld(cx, cy) {
-      return {
-        x: (cx / TEX_SIZE - 0.5) * WORLD_SIZE,
-        z: (cy / TEX_SIZE - 0.5) * WORLD_SIZE,
-      };
-    }
-
-    function worldToCanvas(wx, wz) {
-      return {
-        x: (wx / WORLD_SIZE + 0.5) * TEX_SIZE,
-        y: (wz / WORLD_SIZE + 0.5) * TEX_SIZE,
-      };
-    }
-
-    // ==========================================
-    // 2. コース画像 & 地面判定用マスクの作成
-    // ==========================================
-    const texCanvas = document.createElement('canvas');
-    texCanvas.width = TEX_SIZE;
-    texCanvas.height = TEX_SIZE;
-    const tCtx = texCanvas.getContext('2d');
-
-    const maskCanvas = document.createElement('canvas');
-    maskCanvas.width = TEX_SIZE;
-    maskCanvas.height = TEX_SIZE;
-    const mCtx = maskCanvas.getContext('2d');
-
-    function traceTrackPath(ctx) {
-      ctx.beginPath();
-      ctx.moveTo(trackPoints[0].x, trackPoints[0].y);
-      for (let i = 1; i < trackPoints.length; i++) {
-        ctx.lineTo(trackPoints[i].x, trackPoints[i].y);
-      }
-      ctx.closePath();
-    }
-
-    // 地面テクスチャ描画（SFC風の明るい芝生＋道路＋縁石）
-    function generateTrackTextures() {
-      // 1) 芝生（タイル模様）
-      const tile = 32;
-      for (let y = 0; y < TEX_SIZE; y += tile) {
-        for (let x = 0; x < TEX_SIZE; x += tile) {
-          const isEven = ((x / tile) + (y / tile)) % 2 === 0;
-          tCtx.fillStyle = isEven ? '#49b63f' : '#3da635';
-          tCtx.fillRect(x, y, tile, tile);
-        }
-      }
-      // 判定マスク：基本は緑（芝生＝ダート）
-      mCtx.fillStyle = '#00ff00';
-      mCtx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
-
-      // 外周の壁エリア（青マスク）
-      const wallMargin = 38;
-      mCtx.strokeStyle = '#0000ff';
-      mCtx.lineWidth = wallMargin * 2;
-      mCtx.strokeRect(0, 0, TEX_SIZE, TEX_SIZE);
-
-      // 砂地の外周ライン見た目
-      tCtx.strokeStyle = '#d9b372';
-      tCtx.lineWidth = wallMargin * 2;
-      tCtx.strokeRect(0, 0, TEX_SIZE, TEX_SIZE);
-
-      // 2) 赤白ゼブラ縁石
-      tCtx.lineJoin = 'round';
-      tCtx.lineCap = 'round';
-      traceTrackPath(tCtx);
-      tCtx.strokeStyle = '#ffffff';
-      tCtx.lineWidth = 112;
-      tCtx.stroke();
-
-      traceTrackPath(tCtx);
-      tCtx.strokeStyle = '#e53935';
-      tCtx.lineWidth = 112;
-      tCtx.setLineDash([22, 22]);
-      tCtx.stroke();
-      tCtx.setLineDash([]);
-
-      // 判定マスク：縁石（赤）
-      mCtx.lineJoin = 'round';
-      mCtx.lineCap = 'round';
-      traceTrackPath(mCtx);
-      mCtx.strokeStyle = '#ff0000';
-      mCtx.lineWidth = 112;
-      mCtx.stroke();
-
-      // 3) アスファルト道路
-      traceTrackPath(tCtx);
-      tCtx.strokeStyle = '#6e737b';
-      tCtx.lineWidth = 92;
-      tCtx.stroke();
-
-      // 路面の少し明るい内側ライン
-      traceTrackPath(tCtx);
-      tCtx.strokeStyle = '#7e848d';
-      tCtx.lineWidth = 82;
-      tCtx.stroke();
-
-      // センターの白い点線
-      traceTrackPath(tCtx);
-      tCtx.strokeStyle = 'rgba(255,255,255,0.45)';
-      tCtx.lineWidth = 3;
-      tCtx.setLineDash([18, 22]);
-      tCtx.stroke();
-      tCtx.setLineDash([]);
-
-      // 判定マスク：道路（白）
-      traceTrackPath(mCtx);
-      mCtx.strokeStyle = '#ffffff';
-      mCtx.lineWidth = 94;
-      mCtx.stroke();
-
-      // 4) スタート／ゴールライン（白黒チェッカー）
-      const sp0 = trackPoints[0];
-      const sp1 = trackPoints[1];
-      const startAng = Math.atan2(sp1.y - sp0.y, sp1.x - sp0.x);
-      tCtx.save();
-      tCtx.translate(sp0.x, sp0.y);
-      tCtx.rotate(startAng);
-      const cols = 2, rows = 8;
-      const cellW = 10, cellH = 92 / rows;
-      for (let c = 0; c < cols; c++) {
-        for (let r = 0; r < rows; r++) {
-          tCtx.fillStyle = (c + r) % 2 === 0 ? '#ffffff' : '#111111';
-          tCtx.fillRect(-cellW + c * cellW, -46 + r * cellH, cellW, cellH);
-        }
-      }
-      tCtx.restore();
-
-      // 5) 虹色ダッシュパネル（3か所）
-      for (const idx of boostIndices) {
-        const pA = trackPoints[idx];
-        const pB = trackPoints[(idx + 1) % trackPoints.length];
-        const ang = Math.atan2(pB.y - pA.y, pB.x - pA.x);
-
-        // 見た目
-        tCtx.save();
-        tCtx.translate(pA.x, pA.y);
-        tCtx.rotate(ang);
-        const grad = tCtx.createLinearGradient(-22, 0, 22, 0);
-        grad.addColorStop(0, '#ff2a54');
-        grad.addColorStop(0.35, '#ffea00');
-        grad.addColorStop(0.7, '#00e676');
-        grad.addColorStop(1, '#00b0ff');
-        tCtx.fillStyle = grad;
-        tCtx.fillRect(-22, -20, 44, 40);
-        tCtx.strokeStyle = '#ffffff';
-        tCtx.lineWidth = 3;
-        tCtx.strokeRect(-22, -20, 44, 40);
-        // 矢印（>>）
-        tCtx.fillStyle = '#ffffff';
-        for (const ox of [-8, 7]) {
-          tCtx.beginPath();
-          tCtx.moveTo(ox - 6, -12);
-          tCtx.lineTo(ox + 6, 0);
-          tCtx.lineTo(ox - 6, 12);
-          tCtx.lineTo(ox - 1, 12);
-          tCtx.lineTo(ox + 11, 0);
-          tCtx.lineTo(ox - 1, -12);
-          tCtx.closePath();
-          tCtx.fill();
-        }
-        tCtx.restore();
-
-        // 判定マスク：黄色
-        mCtx.save();
-        mCtx.translate(pA.x, pA.y);
-        mCtx.rotate(ang);
-        mCtx.fillStyle = '#ffff00';
-        mCtx.fillRect(-24, -22, 48, 44);
-        mCtx.restore();
-      }
-    }
-
-    generateTrackTextures();
-    // 高速判定用にピクセル配列をキャッシュ
-    const maskData = mCtx.getImageData(0, 0, TEX_SIZE, TEX_SIZE).data;
-
-    function getSurfaceType(wx, wz) {
-      const c = worldToCanvas(wx, wz);
-      const px = Math.floor(c.x);
-      const py = Math.floor(c.y);
-      if (px < 0 || px >= TEX_SIZE || py < 0 || py >= TEX_SIZE) return 'wall';
-      const idx = (py * TEX_SIZE + px) * 4;
-      const r = maskData[idx];
-      const g = maskData[idx + 1];
-      const b = maskData[idx + 2];
-      if (b > 180 && r < 80) return 'wall';
-      if (r > 200 && g > 200 && b < 80) return 'boost';
-      if (r > 200 && g > 200 && b > 200) return 'road';
-      if (r > 180 && g < 80) return 'curb';
-      return 'grass';
-    }
-
-    // ==========================================
-    // 3. 効果音（Web Audio API・外部ファイル不要）
-    // ==========================================
-    let audioCtx = null;
-    let soundEnabled = true;
-
-    function initAudio() {
-      if (!audioCtx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) audioCtx = new AC();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
-    }
-
-    function playTone(freq, endFreq, duration, type = 'square', vol = 0.12) {
-      if (!soundEnabled || !audioCtx) return;
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
-      gain.gain.setValueAtTime(vol, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + duration);
-    }
-
-    const sfx = {
-      jump: () => playTone(260, 520, 0.14, 'triangle', 0.18),
-      boost: () => {
-        playTone(320, 920, 0.28, 'sawtooth', 0.12);
-        setTimeout(() => playTone(480, 1200, 0.22, 'triangle', 0.12), 70);
-      },
-      bump: () => playTone(140, 60, 0.15, 'sawtooth', 0.16),
-      count: () => playTone(440, 440, 0.16, 'square', 0.12),
-      go: () => playTone(880, 1040, 0.4, 'square', 0.15),
-      lap: () => {
-        playTone(587, 587, 0.1, 'square', 0.12);
-        setTimeout(() => playTone(880, 880, 0.25, 'square', 0.14), 100);
-      },
-      finish: () => {
-        [523, 659, 784, 1046].forEach((f, i) => {
-          setTimeout(() => playTone(f, f, 0.2, 'square', 0.13), i * 110);
-        });
-      }
-    };
-
-    // ==========================================
-    // 4. Three.js 3Dシーンの構築
-    // ==========================================
-    const canvas = document.getElementById('gameCanvas');
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#57c1ff');
-    scene.fog = new THREE.Fog('#7dd3fc', 110, 310);
-
-    const camera = new THREE.PerspectiveCamera(
-      62,
-      window.innerWidth / window.innerHeight,
-      0.5,
-      450
-    );
-
-    // 明るい太陽光＋環境光
-    const hemiLight = new THREE.HemisphereLight('#ffffff', '#4a9e42', 1.15);
-    scene.add(hemiLight);
-    const dirLight = new THREE.DirectionalLight('#fffbe0', 1.2);
-    dirLight.position.set(80, 140, 60);
-    scene.add(dirLight);
-
-    // 地面メッシュ
-    const groundTex = new THREE.CanvasTexture(texCanvas);
-    groundTex.colorSpace = THREE.SRGBColorSpace;
-    groundTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    const groundGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE);
-    const groundMat = new THREE.MeshLambertMaterial({ map: groundTex });
-    const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.rotation.x = -Math.PI / 2;
-    scene.add(ground);
-
-    // 周囲の景色（カラフルブロック壁・木・雲・スタートゲート）
-    function buildScenery() {
-      // 1) 外周カラフルブロック壁（SFCマリオカート風！）
-      const colors = ['#ef4444', '#facc15', '#22c55e', '#3b82f6'];
-      const blockGeo = new THREE.BoxGeometry(5.5, 4.5, 5.5);
-      const blockMats = colors.map(c => new THREE.MeshLambertMaterial({ color: c }));
-      const edge = WORLD_SIZE / 2 - 12;
-      let ci = 0;
-      for (let d = -edge; d <= edge; d += 12) {
-        const positions = [
-          [d, 2.25, -edge],
-          [d, 2.25, edge],
-          [-edge, 2.25, d],
-          [edge, 2.25, d],
-        ];
-        for (const [bx, by, bz] of positions) {
-          const m = new THREE.Mesh(blockGeo, blockMats[ci % blockMats.length]);
-          m.position.set(bx, by, bz);
-          scene.add(m);
-          ci++;
-        }
-      }
-
-      // 2) スタートゲート
-      const sp0 = canvasToWorld(trackPoints[0].x, trackPoints[0].y);
-      const sp1 = canvasToWorld(trackPoints[1].x, trackPoints[1].y);
-      const gateAngle = Math.atan2(-(sp1.x - sp0.x), -(sp1.z - sp0.z));
-      const gateGroup = new THREE.Group();
-      const pillarGeo = new THREE.CylinderGeometry(0.9, 1.1, 13, 10);
-      const pillarMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
-      const leftP = new THREE.Mesh(pillarGeo, pillarMat);
-      leftP.position.set(-16, 6.5, 0);
-      const rightP = new THREE.Mesh(pillarGeo, pillarMat);
-      rightP.position.set(16, 6.5, 0);
-      const barGeo = new THREE.BoxGeometry(34, 3.2, 1.8);
-      const barMat = new THREE.MeshLambertMaterial({ color: '#dc2626' });
-      const bar = new THREE.Mesh(barGeo, barMat);
-      bar.position.set(0, 12.5, 0);
-      gateGroup.add(leftP, rightP, bar);
-      gateGroup.position.set(sp0.x, 0, sp0.z);
-      gateGroup.rotation.y = gateAngle;
-      scene.add(gateGroup);
-
-      // 3) 芝生エリアに木を配置（道路の上には置かない）
-      const trunkGeo = new THREE.CylinderGeometry(0.7, 1.0, 3.5, 7);
-      const trunkMat = new THREE.MeshLambertMaterial({ color: '#8d5524' });
-      const crownGeo = new THREE.ConeGeometry(3.2, 7.5, 8);
-      const crownMat = new THREE.MeshLambertMaterial({ color: '#15803d' });
-
-      for (let i = 0; i < 65; i++) {
-        // 決定論的な擬似ランダム（毎回同じ配置）
-        const rx = (Math.sin(i * 12.9898) * 43758.5453) % 1;
-        const rz = (Math.sin(i * 78.233) * 43758.5453) % 1;
-        const wx = ((Math.abs(rx) * 0.82) - 0.41) * WORLD_SIZE;
-        const wz = ((Math.abs(rz) * 0.82) - 0.41) * WORLD_SIZE;
-        // 周囲も確認して芝生の真ん中だけ置く
-        if (
-          getSurfaceType(wx, wz) === 'grass' &&
-          getSurfaceType(wx + 6, wz) === 'grass' &&
-          getSurfaceType(wx - 6, wz) === 'grass' &&
-          getSurfaceType(wx, wz + 6) === 'grass' &&
-          getSurfaceType(wx, wz - 6) === 'grass'
-        ) {
-          const tree = new THREE.Group();
-          const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-          trunk.position.y = 1.75;
-          const crown = new THREE.Mesh(crownGeo, crownMat);
-          crown.position.y = 6.5;
-          tree.add(trunk, crown);
-          tree.position.set(wx, 0, wz);
-          scene.add(tree);
-        }
-      }
-
-      // 4) 遠くの青い山とふわふわの雲
-      const mtnGeo = new THREE.ConeGeometry(42, 46, 6);
-      const mtnMat = new THREE.MeshLambertMaterial({ color: '#38bdf8' });
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * Math.PI * 2;
-        const mtn = new THREE.Mesh(mtnGeo, mtnMat);
-        mtn.position.set(Math.cos(a) * 230, 20, Math.sin(a) * 230);
-        mtn.scale.set(1.2, 0.7 + (i % 3) * 0.35, 1.2);
-        scene.add(mtn);
-      }
-
-      const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-      const puffGeo = new THREE.SphereGeometry(7, 8, 8);
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2 + 0.2;
-        const cloud = new THREE.Group();
-        const p1 = new THREE.Mesh(puffGeo, cloudMat);
-        const p2 = new THREE.Mesh(puffGeo, cloudMat);
-        p2.position.set(6, -1, 0);
-        p2.scale.setScalar(0.8);
-        const p3 = new THREE.Mesh(puffGeo, cloudMat);
-        p3.position.set(-6, -1.5, 0);
-        p3.scale.setScalar(0.75);
-        cloud.add(p1, p2, p3);
-        cloud.position.set(Math.cos(a) * 190, 52 + (i % 3) * 10, Math.sin(a) * 190);
-        scene.add(cloud);
-      }
-    }
-    buildScenery();
-
-    // ==========================================
-    // 5. カートの3Dモデル作成（-Z方向が正面）
-    // ==========================================
-    const kartRoot = new THREE.Group();
-    const kartVisual = new THREE.Group();
-    kartRoot.add(kartVisual);
-
-    const redMat = new THREE.MeshLambertMaterial({ color: '#ef233c' });
-    const whiteMat = new THREE.MeshLambertMaterial({ color: '#f8fafc' });
-    const darkMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
-    const skinMat = new THREE.MeshLambertMaterial({ color: '#ffcdb2' });
-    const blueMat = new THREE.MeshLambertMaterial({ color: '#2563eb' });
-    const metalMat = new THREE.MeshLambertMaterial({ color: '#94a3b8' });
-
-    // 車体ベース
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.65, 3.3), redMat);
-    chassis.position.set(0, 0.65, 0);
-    kartVisual.add(chassis);
-
-    // フロントノーズ
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 1.1), whiteMat);
-    nose.position.set(0, 0.58, -1.9);
-    kartVisual.add(nose);
-
-    // リアウイング＆マフラー
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.2, 0.65), whiteMat);
-    wing.position.set(0, 1.45, 1.5);
-    kartVisual.add(wing);
-
-    const pipeGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.9, 8);
-    for (const px of [-0.55, 0.55]) {
-      const pipe = new THREE.Mesh(pipeGeo, metalMat);
-      pipe.rotation.x = Math.PI / 2 - 0.3;
-      pipe.position.set(px, 0.95, 1.75);
-      kartVisual.add(pipe);
-    }
-
-    // タイヤ4本（前輪はハンドルで回転）
-    const wheelGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.42, 12);
-    wheelGeo.rotateZ(Math.PI / 2);
-    const frontWheels = [];
-    const wheelPositions = [
-      [-1.18, 0.48, -1.15, true],
-      [1.18, 0.48, -1.15, true],
-      [-1.25, 0.52, 1.05, false],
-      [1.25, 0.52, 1.05, false],
-    ];
-    for (const [wx, wy, wz, isFront] of wheelPositions) {
-      const w = new THREE.Mesh(wheelGeo, darkMat);
-      w.position.set(wx, wy, wz);
-      if (!isFront) w.scale.set(1.1, 1.1, 1.1);
-      kartVisual.add(w);
-      if (isFront) frontWheels.push(w);
-    }
-
-    // ドライバー（可愛いミニキャラ）
-    const bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.9, 0.75), blueMat);
-    bodyMesh.position.set(0, 1.35, 0.15);
-    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 12), skinMat);
-    headMesh.position.set(0, 2.15, 0.1);
-    const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.58, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), redMat);
-    capTop.position.set(0, 2.22, 0.1);
-    const capBrim = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.12, 0.55), redMat);
-    capBrim.position.set(0, 2.25, -0.45);
-    kartVisual.add(bodyMesh, headMesh, capTop, capBrim);
-
-    // 地面の影（軽くてジャンプが見やすい！）
-    const shadowMesh = new THREE.Mesh(
-      new THREE.CircleGeometry(1.75, 16),
-      new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35 })
-    );
-    shadowMesh.rotation.x = -Math.PI / 2;
-    shadowMesh.position.y = 0.08;
-    kartRoot.add(shadowMesh);
-
-    scene.add(kartRoot);
-
-    // ==========================================
-    // 6. 火花＆煙パーティクル（ドリフト・ダート演出）
-    // ==========================================
-    const particles = [];
-    const partGeo = new THREE.BoxGeometry(0.38, 0.38, 0.38);
-    function spawnParticle(x, y, z, color, vx, vy, vz, life = 0.35) {
-      const mat = new THREE.MeshBasicMaterial({ color });
-      const mesh = new THREE.Mesh(partGeo, mat);
-      mesh.position.set(x, y, z);
-      scene.add(mesh);
-      particles.push({ mesh, vx, vy, vz, life, maxLife: life });
-    }
-
-    // ==========================================
-    // 7. 入力管理（スマホマルチタッチ＋PCキーボード）
-    // ==========================================
-    let autoGas = true;
-    let touchSteer = 0; // -1(左) ～ +1(右)
-    let touchDrift = false;
-    let touchBack = false;
-    let touchGas = false;
-    let driftJustPressed = false;
-
-    const steerPad = document.getElementById('steerPad');
-    const leftHalf = document.getElementById('leftHalf');
-    const rightHalf = document.getElementById('rightHalf');
-    let steerPointerId = null;
-
-    function updateSteerVisual() {
-      leftHalf.classList.toggle('lit', touchSteer < -0.15);
-      rightHalf.classList.toggle('lit', touchSteer > 0.15);
-    }
-
-    function updateSteerFromX(clientX) {
-      const rect = steerPad.getBoundingClientRect();
-      const center = rect.left + rect.width / 2;
-      const raw = (clientX - center) / (rect.width * 0.28);
-      touchSteer = Math.max(-1, Math.min(1, raw));
-      updateSteerVisual();
-    }
-
-    steerPad.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      steerPointerId = e.pointerId;
-      steerPad.setPointerCapture(e.pointerId);
-      updateSteerFromX(e.clientX);
-    });
-    steerPad.addEventListener('pointermove', (e) => {
-      if (e.pointerId === steerPointerId) {
-        updateSteerFromX(e.clientX);
-      }
-    });
-    const endSteer = (e) => {
-      if (e.pointerId === steerPointerId) {
-        steerPointerId = null;
-        touchSteer = 0;
-        updateSteerVisual();
-      }
-    };
-    steerPad.addEventListener('pointerup', endSteer);
-    steerPad.addEventListener('pointercancel', endSteer);
-
-    function bindHoldBtn(el, onChange, onPressOnce) {
-      el.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        el.setPointerCapture(e.pointerId);
-        el.classList.add('pressed');
-        onChange(true);
-        if (onPressOnce) onPressOnce();
-      });
-      const release = (e) => {
-        el.classList.remove('pressed');
-        onChange(false);
-      };
-      el.addEventListener('pointerup', release);
-      el.addEventListener('pointercancel', release);
-    }
-
-    bindHoldBtn(document.getElementById('driftBtn'), (v) => { touchDrift = v; }, () => { driftJustPressed = true; });
-    bindHoldBtn(document.getElementById('backBtn'), (v) => { touchBack = v; });
-    bindHoldBtn(document.getElementById('gasBtn'), (v) => { touchGas = v; });
-
-    // オートアクセル＆サウンド切替
-    const autoBtn = document.getElementById('autoBtn');
-    const gasBtn = document.getElementById('gasBtn');
-    autoBtn.addEventListener('click', () => {
-      autoGas = !autoGas;
-      autoBtn.textContent = autoGas ? 'AUTO: ON' : 'AUTO: OFF';
-      autoBtn.classList.toggle('active', autoGas);
-      gasBtn.style.display = autoGas ? 'none' : 'flex';
-    });
-
-    const soundBtn = document.getElementById('soundBtn');
-    soundBtn.addEventListener('click', () => {
-      soundEnabled = !soundEnabled;
-      soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
-      soundBtn.classList.toggle('active', soundEnabled);
-    });
-
-    // PCキーボードにも対応
-    const keys = {};
-    window.addEventListener('keydown', (e) => {
-      if ((e.code === 'Space' || e.code === 'ShiftLeft') && !keys[e.code]) {
-        driftJustPressed = true;
-      }
-      keys[e.code] = true;
-    });
-    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-
-    // ==========================================
-    // 8. ゲーム状態＆物理挙動
-    // ==========================================
-    const startWorld = canvasToWorld(trackPoints[0].x, trackPoints[0].y);
-    const nextWorld = canvasToWorld(trackPoints[1].x, trackPoints[1].y);
-    const START_ANGLE = Math.atan2(-(nextWorld.x - startWorld.x), -(nextWorld.z - startWorld.z));
-
-    const kart = {
-      x: startWorld.x,
-      z: startWorld.z,
-      y: 0,
-      vy: 0,
-      angle: START_ANGLE,
-      speed: 0,
-      driftDir: 0,      // -1: 右ドリフト, +1: 左ドリフト, 0: 通常
-      driftCharge: 0,   // ドリフト溜め時間
-      boostTimer: 0,    // ターボ残り時間
-      visualSlide: 0,
-      bumpCooldown: 0,
-    };
-
-    const camState = {
-      x: kart.x,
-      z: kart.z,
-      angle: kart.angle,
-    };
-
-    let gamePhase = 'title'; // 'title' | 'countdown' | 'racing' | 'finish'
-    let raceTime = 0;
-    let currentLap = 1;
-    let passedSection = 0; // 0 -> 1 -> 2 -> 3 で正しく1周判定
-    let bestTime = null;
-
-    const lapText = document.getElementById('lapText');
-    const timeText = document.getElementById('timeText');
-    const speedText = document.getElementById('speedText');
-    const centerBanner = document.getElementById('centerBanner');
-    const overlay = document.getElementById('overlay');
-    const overlayTitle = document.getElementById('overlayTitle');
-    const overlayDesc = document.getElementById('overlayDesc');
-    const overlayTips = document.getElementById('overlayTips');
-    const startBtn = document.getElementById('startBtn');
-
-    function formatTime(sec) {
-      const m = Math.floor(sec / 60);
-      const s = Math.floor(sec % 60);
-      const cs = Math.floor((sec * 100) % 100);
-      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
-    }
-
-    function resetRace() {
-      kart.x = startWorld.x;
-      kart.z = startWorld.z;
-      kart.y = 0;
-      kart.vy = 0;
-      kart.angle = START_ANGLE;
-      kart.speed = 0;
-      kart.driftDir = 0;
-      kart.driftCharge = 0;
-      kart.boostTimer = 0;
-      kart.visualSlide = 0;
-      kart.bumpCooldown = 0;
-
-      camState.angle = START_ANGLE;
-      camState.x = kart.x + Math.sin(START_ANGLE) * 14;
-      camState.z = kart.z + Math.cos(START_ANGLE) * 14;
-
-      raceTime = 0;
-      currentLap = 1;
-      passedSection = 0;
-      lapText.textContent = `LAP 1 / ${TOTAL_LAPS}`;
-      timeText.textContent = '00:00.00';
-    }
-
-    function showBanner(text, duration = 800) {
-      centerBanner.textContent = text;
-      centerBanner.style.transform = 'translate(-50%, -50%) scale(1.15)';
-      setTimeout(() => {
-        centerBanner.style.transform = 'translate(-50%, -50%) scale(1)';
-      }, 80);
-      if (duration > 0) {
-        setTimeout(() => {
-          if (centerBanner.textContent === text) centerBanner.textContent = '';
-        }, duration);
-      }
-    }
-
-    function startCountdown() {
-      initAudio();
-      overlay.style.display = 'none';
-      resetRace();
-      gamePhase = 'countdown';
-
-      showBanner('3', 850);
-      sfx.count();
-      setTimeout(() => { showBanner('2', 850); sfx.count(); }, 950);
-      setTimeout(() => { showBanner('1', 850); sfx.count(); }, 1900);
-      setTimeout(() => {
-        gamePhase = 'racing';
-        showBanner('GO!!', 900);
-        sfx.go();
-      }, 2850);
-    }
-
-    startBtn.addEventListener('click', startCountdown);
-
-    // ==========================================
-    // 9. ミニマップ描画
-    // ==========================================
-    const mmCanvas = document.getElementById('minimap');
-    const mmCtx = mmCanvas.getContext('2d');
-
-    function drawMinimap() {
-      mmCtx.clearRect(0, 0, 128, 128);
-      mmCtx.save();
-      mmCtx.scale(128 / TEX_SIZE, 128 / TEX_SIZE);
-      traceTrackPath(mmCtx);
-      mmCtx.strokeStyle = 'rgba(255,255,255,0.85)';
-      mmCtx.lineWidth = 75;
-      mmCtx.stroke();
-
-      // スタート位置の黄色い印
-      mmCtx.fillStyle = '#facc15';
-      mmCtx.beginPath();
-      mmCtx.arc(trackPoints[0].x, trackPoints[0].y, 38, 0, Math.PI * 2);
-      mmCtx.fill();
-
-      // 自機（赤い点）
-      const p = worldToCanvas(kart.x, kart.z);
-      mmCtx.fillStyle = '#ff1744';
-      mmCtx.strokeStyle = '#ffffff';
-      mmCtx.lineWidth = 18;
-      mmCtx.beginPath();
-      mmCtx.arc(p.x, p.y, 44, 0, Math.PI * 2);
-      mmCtx.fill();
-      mmCtx.stroke();
-      mmCtx.restore();
-    }
-
-    // ==========================================
-    // 10. メイン更新ループ
-    // ==========================================
-    let lastTime = performance.now();
-
-    function updateLapProgress() {
-      const c = worldToCanvas(kart.x, kart.z);
-      let bestIdx = 0;
-      let bestDist = Infinity;
-      for (let i = 0; i < trackPoints.length; i++) {
-        const dx = trackPoints[i].x - c.x;
-        const dy = trackPoints[i].y - c.y;
-        const d = dx * dx + dy * dy;
-        if (d < bestDist) {
-          bestDist = d;
-          bestIdx = i;
-        }
-      }
-
-      const section = Math.floor((bestIdx / trackPoints.length) * 4); // 0, 1, 2, 3
-      if (section === passedSection + 1) {
-        passedSection = section;
-      } else if (passedSection === 3 && section === 0) {
-        // 1周完了！
-        passedSection = 0;
-        currentLap++;
-        if (currentLap > TOTAL_LAPS) {
-          gamePhase = 'finish';
-          sfx.finish();
-          showBanner('FINISH!!', 2000);
-          if (bestTime === null || raceTime < bestTime) bestTime = raceTime;
-          setTimeout(() => {
-            overlayTitle.textContent = '🏁 ゴール！！';
-            overlayDesc.innerHTML = `クリアタイム：<b>${formatTime(raceTime)}</b><br>ベストタイム：<b>${formatTime(bestTime)}</b>`;
-            overlayTips.innerHTML = 'ドリフトの火花が<b>オレンジ色</b>になるまで溜めるとさらに速くなります！自己ベスト更新を目指そう！';
-            startBtn.textContent = 'もういちど走る！';
-            overlay.style.display = 'flex';
-          }, 1200);
-        } else {
-          lapText.textContent = `LAP ${currentLap} / ${TOTAL_LAPS}`;
-          sfx.lap();
-          showBanner(currentLap === TOTAL_LAPS ? 'FINAL LAP!' : `LAP ${currentLap}!`, 1200);
-        }
-      }
-    }
-
-    function update(dt) {
-      // 入力統合（タッチ＋キーボード）
-      let steerInput = touchSteer;
-      if (keys['ArrowLeft'] || keys['KeyA']) steerInput = -1;
-      if (keys['ArrowRight'] || keys['KeyD']) steerInput = 1;
-
-      const isBack = touchBack || keys['ArrowDown'] || keys['KeyS'];
-      const isGas = (autoGas && !isBack) || touchGas || keys['ArrowUp'] || keys['KeyW'];
-      const isDriftHeld = touchDrift || keys['Space'] || keys['ShiftLeft'];
-
-      if (gamePhase === 'racing') {
-        raceTime += dt;
-        timeText.textContent = formatTime(raceTime);
-
-        const surface = getSurfaceType(kart.x, kart.z);
-
-        // ダッシュパネル判定
-        if (surface === 'boost' && kart.boostTimer < 0.8) {
-          kart.boostTimer = 1.15;
-          sfx.boost();
-        }
-
-        // ジャンプ & ドリフト開始
-        if (driftJustPressed && kart.y === 0) {
-          kart.vy = 11.5;
-          sfx.jump();
-          if (kart.speed > 22 && Math.abs(steerInput) > 0.15) {
-            kart.driftDir = steerInput < 0 ? 1 : -1; // +1: 左ドリフト, -1: 右ドリフト
-            kart.driftCharge = 0;
-          }
-        }
-        driftJustPressed = false;
-
-        // ドリフト継続・解除・ミニターボ発動
-        if (kart.driftDir !== 0) {
-          if (!isDriftHeld || kart.speed < 16) {
-            if (kart.driftCharge > 1.55) {
-              kart.boostTimer = Math.max(kart.boostTimer, 1.05);
-              sfx.boost();
-            } else if (kart.driftCharge > 0.7) {
-              kart.boostTimer = Math.max(kart.boostTimer, 0.55);
-              sfx.boost();
-            }
-            kart.driftDir = 0;
-            kart.driftCharge = 0;
-          } else {
-            kart.driftCharge += dt;
-          }
-        } else if (isDriftHeld && kart.y === 0 && kart.speed > 26 && Math.abs(steerInput) > 0.4) {
-          // 押しっぱなしで曲がり始めた場合もドリフトへ移行
-          kart.driftDir = steerInput < 0 ? 1 : -1;
-          kart.driftCharge = 0;
-        }
-
-        // スピード・加減速計算
-        let maxSpeed = 52;
-        let accel = 34;
-        if (surface === 'grass' && kart.boostTimer <= 0) {
-          maxSpeed = 24;
-          accel = 18;
-        } else if (surface === 'curb') {
-          maxSpeed = 48;
-        }
-        if (kart.boostTimer > 0) {
-          kart.boostTimer -= dt;
-          maxSpeed = 76;
-          accel = 95;
-        }
-
-        if (isBack) {
-          kart.speed -= 52 * dt;
-          if (kart.speed < -16) kart.speed = -16;
-        } else if (isGas) {
-          if (kart.speed < maxSpeed) {
-            kart.speed = Math.min(maxSpeed, kart.speed + accel * dt);
-          } else {
-            // 芝生に入った時やターボ終了時は徐々に減速
-            kart.speed = Math.max(maxSpeed, kart.speed - 38 * dt);
-          }
-        } else {
-          kart.speed *= Math.pow(0.25, dt);
-        }
-
-        // ステアリング（向き変更）
-        const speedFactor = Math.min(1, Math.abs(kart.speed) / 14);
-        const dirSign = kart.speed >= 0 ? 1 : -1;
-        if (kart.driftDir !== 0) {
-          // ドリフト中：基本はドリフト側へ曲がり、ハンドルで角度調整
-          const turnRate = (kart.driftDir * 1.45 - steerInput * 1.05) * speedFactor;
-          kart.angle += turnRate * dt;
-        } else {
-          kart.angle -= steerInput * 2.15 * speedFactor * dirSign * dt;
-        }
-
-        // 移動＆壁の衝突判定
-        const fx = -Math.sin(kart.angle);
-        const fz = -Math.cos(kart.angle);
-        const nextX = kart.x + fx * kart.speed * dt;
-        const nextZ = kart.z + fz * kart.speed * dt;
-
-        if (kart.bumpCooldown > 0) kart.bumpCooldown -= dt;
-
-        if (getSurfaceType(nextX, nextZ) === 'wall') {
-          // 中央方向へ軽く押し戻してバウンド
-          kart.x -= Math.sign(kart.x) * 1.2;
-          kart.z -= Math.sign(kart.z) * 1.2;
-          kart.speed *= -0.35;
-          if (kart.bumpCooldown <= 0) {
-            sfx.bump();
-            kart.bumpCooldown = 0.25;
-          }
-        } else {
-          kart.x = nextX;
-          kart.z = nextZ;
-        }
-
-        // ジャンプ重力
-        if (kart.y > 0 || kart.vy > 0) {
-          kart.y += kart.vy * dt;
-          kart.vy -= 42 * dt;
-          if (kart.y <= 0) {
-            kart.y = 0;
-            kart.vy = 0;
-          }
-        }
-
-        // パーティクル発生（ドリフト火花・ダート砂埃・ターボ炎）
-        if (kart.y === 0) {
-          if (kart.driftDir !== 0 && kart.driftCharge > 0.25) {
-            const sparkColor = kart.driftCharge > 1.55 ? '#ff6d00' : (kart.driftCharge > 0.7 ? '#38bdf8' : '#ffffff');
-            spawnParticle(
-              kart.x - fx * 1.4 + (Math.random() - 0.5) * 1.4,
-              0.4,
-              kart.z - fz * 1.4 + (Math.random() - 0.5) * 1.4,
-              sparkColor,
-              (Math.random() - 0.5) * 6,
-              3 + Math.random() * 4,
-              (Math.random() - 0.5) * 6,
-              0.24
-            );
-          } else if (surface === 'grass' && Math.abs(kart.speed) > 10 && Math.random() < 0.5) {
-            spawnParticle(
-              kart.x - fx * 1.3 + (Math.random() - 0.5) * 1.2,
-              0.3,
-              kart.z - fz * 1.3 + (Math.random() - 0.5) * 1.2,
-              '#a3e635',
-              (Math.random() - 0.5) * 3,
-              2.5,
-              (Math.random() - 0.5) * 3,
-              0.3
-            );
-          } else if (kart.boostTimer > 0) {
-            spawnParticle(
-              kart.x - fx * 1.8,
-              0.8,
-              kart.z - fz * 1.8,
-              Math.random() < 0.5 ? '#fde047' : '#ff3d00',
-              -fx * 8 + (Math.random() - 0.5) * 3,
-              1.5,
-              -fz * 8 + (Math.random() - 0.5) * 3,
-              0.2
-            );
-          }
-        }
-
-        updateLapProgress();
-      } else {
-        driftJustPressed = false;
-        if (gamePhase === 'finish') {
-          kart.speed *= Math.pow(0.2, dt);
-          kart.x += -Math.sin(kart.angle) * kart.speed * dt;
-          kart.z += -Math.cos(kart.angle) * kart.speed * dt;
-        }
-      }
-
-      // カートの見た目アニメーション
-      kartRoot.position.set(kart.x, 0, kart.z);
-      kartRoot.rotation.y = kart.angle;
-
-      const targetSlide = kart.driftDir !== 0 ? kart.driftDir * 0.38 : -steerInput * 0.08;
-      kart.visualSlide += (targetSlide - kart.visualSlide) * Math.min(1, dt * 10);
-      kartVisual.rotation.y = kart.visualSlide;
-      kartVisual.rotation.z = steerInput * 0.09;
-      kartVisual.position.y = kart.y;
-      shadowMesh.scale.setScalar(Math.max(0.55, 1 - kart.y * 0.12));
-
-      for (const fw of frontWheels) {
-        fw.rotation.y = -steerInput * 0.45;
-      }
-
-      // パーティクル更新
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.life -= dt;
-        if (p.life <= 0) {
-          scene.remove(p.mesh);
-          p.mesh.material.dispose();
-          particles.splice(i, 1);
-        } else {
-          p.mesh.position.x += p.vx * dt;
-          p.mesh.position.y += p.vy * dt;
-          p.mesh.position.z += p.vz * dt;
-          p.vy -= 14 * dt;
-          p.mesh.scale.setScalar(p.life / p.maxLife);
-        }
-      }
-
-      // カメラ追従（滑らか＆ターボ時に視野が広がる）
-      let angleDiff = kart.angle - camState.angle;
-      while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
-      while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
-      camState.angle += angleDiff * Math.min(1, dt * 6.5);
-
-      const camDist = 11.5;
-      const camHeight = 5.4;
-      camera.position.set(
-        kart.x + Math.sin(camState.angle) * camDist,
-        camHeight + kart.y * 0.25,
-        kart.z + Math.cos(camState.angle) * camDist
-      );
-      camera.lookAt(
-        kart.x - Math.sin(camState.angle) * 14,
-        1.8,
-        kart.z - Math.cos(camState.angle) * 14
-      );
-
-      const targetFov = kart.boostTimer > 0 ? 74 : 62 + (Math.abs(kart.speed) / 52) * 5;
-      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
-      camera.updateProjectionMatrix();
-
-      // スピードメーター＆ミニマップ更新
-      speedText.textContent = `${Math.round(Math.abs(kart.speed) * 2.2)} km/h`;
-      drawMinimap();
-    }
-
-    function animate(now) {
-      requestAnimationFrame(animate);
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-      update(dt);
-      renderer.render(scene, camera);
-    }
-
-    // 画面回転・リサイズ対応
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    resetRace();
-    requestAnimationFrame(animate);
-  </script>
+  <script type="module" src="./main.js?v=2"></script>
 </body>
 </html>
