@@ -7,426 +7,11 @@ import {
   worldToCanvas,
   buildSmoothLoop,
   traceTrackPath,
-} from './courses_data.js?v=3';
+} from './courses_data.js?v=4';
+import { generateCourseTextures } from './textures_builder.js?v=4';
 
 // ==========================================
-// 1. 共通：スタートライン＆ダッシュパネル描画
-// ==========================================
-function drawStartAndBoosts(tCtx, mCtx, course, trackPoints) {
-  const halfRoad = course.roadWidth / 2;
-
-  // スタート／ゴールライン（白黒チェッカー）
-  const sp0 = trackPoints[0];
-  const sp1 = trackPoints[1];
-  const startAng = Math.atan2(sp1.y - sp0.y, sp1.x - sp0.x);
-  tCtx.save();
-  tCtx.translate(sp0.x, sp0.y);
-  tCtx.rotate(startAng);
-  const cols = 2;
-  const rows = 8;
-  const cellW = 10;
-  const cellH = course.roadWidth / rows;
-  for (let c = 0; c < cols; c++) {
-    for (let r = 0; r < rows; r++) {
-      tCtx.fillStyle = (c + r) % 2 === 0 ? '#ffffff' : '#111111';
-      tCtx.fillRect(-cellW + c * cellW, -halfRoad + r * cellH, cellW, cellH);
-    }
-  }
-  tCtx.restore();
-
-  // ダッシュパネル
-  for (const idx of course.boostIndices) {
-    const safeIdx = idx % trackPoints.length;
-    const pA = trackPoints[safeIdx];
-    const pB = trackPoints[(safeIdx + 1) % trackPoints.length];
-    const ang = Math.atan2(pB.y - pA.y, pB.x - pA.x);
-
-    tCtx.save();
-    tCtx.translate(pA.x, pA.y);
-    tCtx.rotate(ang);
-    const grad = tCtx.createLinearGradient(-22, 0, 22, 0);
-    if (course.theme === 'bridge' || course.theme === 'snow') {
-      grad.addColorStop(0, '#06b6d4');
-      grad.addColorStop(0.5, '#f0abfc');
-      grad.addColorStop(1, '#38bdf8');
-    } else {
-      grad.addColorStop(0, '#ff2a54');
-      grad.addColorStop(0.35, '#ffea00');
-      grad.addColorStop(0.7, '#00e676');
-      grad.addColorStop(1, '#00b0ff');
-    }
-    tCtx.fillStyle = grad;
-    tCtx.fillRect(-22, -19, 44, 38);
-    tCtx.strokeStyle = '#ffffff';
-    tCtx.lineWidth = 3;
-    tCtx.strokeRect(-22, -19, 44, 38);
-
-    tCtx.fillStyle = '#ffffff';
-    for (const ox of [-8, 7]) {
-      tCtx.beginPath();
-      tCtx.moveTo(ox - 6, -11);
-      tCtx.lineTo(ox + 6, 0);
-      tCtx.lineTo(ox - 6, 11);
-      tCtx.lineTo(ox - 1, 11);
-      tCtx.lineTo(ox + 11, 0);
-      tCtx.lineTo(ox - 1, -11);
-      tCtx.closePath();
-      tCtx.fill();
-    }
-    tCtx.restore();
-
-    mCtx.save();
-    mCtx.translate(pA.x, pA.y);
-    mCtx.rotate(ang);
-    mCtx.fillStyle = '#ffff00';
-    mCtx.fillRect(-24, -21, 48, 42);
-    mCtx.restore();
-  }
-}
-
-// ==========================================
-// 2. 全6テーマの地面テクスチャ＋判定マスク生成
-// ==========================================
-function generateCourseTextures(course, trackPoints) {
-  const texCanvas = document.createElement('canvas');
-  texCanvas.width = TEX_SIZE;
-  texCanvas.height = TEX_SIZE;
-  const tCtx = texCanvas.getContext('2d');
-
-  const maskCanvas = document.createElement('canvas');
-  maskCanvas.width = TEX_SIZE;
-  maskCanvas.height = TEX_SIZE;
-  const mCtx = maskCanvas.getContext('2d');
-
-  tCtx.lineJoin = 'round';
-  tCtx.lineCap = 'round';
-  mCtx.lineJoin = 'round';
-  mCtx.lineCap = 'round';
-
-  const drawTiles = (c1, c2, size = 32) => {
-    for (let y = 0; y < TEX_SIZE; y += size) {
-      for (let x = 0; x < TEX_SIZE; x += size) {
-        tCtx.fillStyle = (((x / size) + (y / size)) % 2 === 0) ? c1 : c2;
-        tCtx.fillRect(x, y, size, size);
-      }
-    }
-  };
-
-  if (course.theme === 'circuit' || course.theme === 'circuit2') {
-    const isC2 = course.theme === 'circuit2';
-    drawTiles(isC2 ? '#3ba842' : '#49b63f', isC2 ? '#319638' : '#3da635');
-    mCtx.fillStyle = '#00ff00';
-    mCtx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
-
-    const wallMargin = 38;
-    mCtx.strokeStyle = '#0000ff';
-    mCtx.lineWidth = wallMargin * 2;
-    mCtx.strokeRect(0, 0, TEX_SIZE, TEX_SIZE);
-    tCtx.strokeStyle = isC2 ? '#94a3b8' : '#d9b372';
-    tCtx.lineWidth = wallMargin * 2;
-    tCtx.strokeRect(0, 0, TEX_SIZE, TEX_SIZE);
-
-    // 縁石（サーキット1は赤白、サーキット2は雨上がり青白）
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#ffffff';
-    tCtx.lineWidth = course.curbWidth;
-    tCtx.stroke();
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = isC2 ? '#0284c7' : '#e53935';
-    tCtx.lineWidth = course.curbWidth;
-    tCtx.setLineDash([22, 22]);
-    tCtx.stroke();
-    tCtx.setLineDash([]);
-
-    traceTrackPath(mCtx, trackPoints);
-    mCtx.strokeStyle = '#ff0000';
-    mCtx.lineWidth = course.curbWidth;
-    mCtx.stroke();
-
-    // 道路
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = isC2 ? '#475569' : '#6e737b';
-    tCtx.lineWidth = course.roadWidth;
-    tCtx.stroke();
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = isC2 ? '#59677b' : '#7e848d';
-    tCtx.lineWidth = course.roadWidth - 10;
-    tCtx.stroke();
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = isC2 ? 'rgba(224,242,254,0.55)' : 'rgba(255,255,255,0.45)';
-    tCtx.lineWidth = 3;
-    tCtx.setLineDash([18, 22]);
-    tCtx.stroke();
-    tCtx.setLineDash([]);
-
-    traceTrackPath(mCtx, trackPoints);
-    mCtx.strokeStyle = '#ffffff';
-    mCtx.lineWidth = course.roadWidth + 2;
-    mCtx.stroke();
-  } else if (course.theme === 'forest') {
-    drawTiles('#1f7a3e', '#196834');
-    for (let i = 0; i < 240; i++) {
-      const fx = Math.abs(Math.sin(i * 19.19) * 43758.5) % 1 * TEX_SIZE;
-      const fy = Math.abs(Math.sin(i * 91.73) * 43758.5) % 1 * TEX_SIZE;
-      tCtx.fillStyle = i % 3 === 0 ? 'rgba(254,240,138,0.28)' : 'rgba(134,239,172,0.22)';
-      tCtx.beginPath();
-      tCtx.arc(fx, fy, 4 + (i % 5) * 2.5, 0, Math.PI * 2);
-      tCtx.fill();
-    }
-
-    mCtx.fillStyle = '#00ff00';
-    mCtx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
-    const wallMargin = 36;
-    mCtx.strokeStyle = '#0000ff';
-    mCtx.lineWidth = wallMargin * 2;
-    mCtx.strokeRect(0, 0, TEX_SIZE, TEX_SIZE);
-    tCtx.strokeStyle = '#14532d';
-    tCtx.lineWidth = wallMargin * 2;
-    tCtx.strokeRect(0, 0, TEX_SIZE, TEX_SIZE);
-
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#fef3c7';
-    tCtx.lineWidth = course.curbWidth;
-    tCtx.stroke();
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#92400e';
-    tCtx.lineWidth = course.curbWidth;
-    tCtx.setLineDash([20, 20]);
-    tCtx.stroke();
-    tCtx.setLineDash([]);
-
-    traceTrackPath(mCtx, trackPoints);
-    mCtx.strokeStyle = '#ff0000';
-    mCtx.lineWidth = course.curbWidth;
-    mCtx.stroke();
-
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#b9894c';
-    tCtx.lineWidth = course.roadWidth;
-    tCtx.stroke();
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#cfa062';
-    tCtx.lineWidth = course.roadWidth - 12;
-    tCtx.stroke();
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = 'rgba(255,248,220,0.42)';
-    tCtx.lineWidth = 4;
-    tCtx.setLineDash([14, 24]);
-    tCtx.stroke();
-    tCtx.setLineDash([]);
-
-    traceTrackPath(mCtx, trackPoints);
-    mCtx.strokeStyle = '#ffffff';
-    mCtx.lineWidth = course.roadWidth + 2;
-    mCtx.stroke();
-  } else if (course.theme === 'meadow') {
-    // そよかぜそうげん：明るい大草原＋花ドット＋カントリーロード
-    drawTiles('#65cc4b', '#58bd3f');
-    const flowerColors = ['#fef08a', '#f472b6', '#ffffff', '#fb923c'];
-    for (let i = 0; i < 360; i++) {
-      const fx = Math.abs(Math.sin(i * 15.73) * 43758.5) % 1 * TEX_SIZE;
-      const fy = Math.abs(Math.sin(i * 83.21) * 43758.5) % 1 * TEX_SIZE;
-      tCtx.fillStyle = flowerColors[i % flowerColors.length];
-      tCtx.beginPath();
-      tCtx.arc(fx, fy, 3 + (i % 3), 0, Math.PI * 2);
-      tCtx.fill();
-    }
-
-    mCtx.fillStyle = '#00ff00';
-    mCtx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
-    const wallMargin = 36;
-    mCtx.strokeStyle = '#0000ff';
-    mCtx.lineWidth = wallMargin * 2;
-    mCtx.strokeRect(0, 0, TEX_SIZE, TEX_SIZE);
-    tCtx.strokeStyle = '#4d9c38';
-    tCtx.lineWidth = wallMargin * 2;
-    tCtx.strokeRect(0, 0, TEX_SIZE, TEX_SIZE);
-
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#ffffff';
-    tCtx.lineWidth = course.curbWidth;
-    tCtx.stroke();
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#84cc16';
-    tCtx.lineWidth = course.curbWidth;
-    tCtx.setLineDash([22, 22]);
-    tCtx.stroke();
-    tCtx.setLineDash([]);
-
-    traceTrackPath(mCtx, trackPoints);
-    mCtx.strokeStyle = '#ff0000';
-    mCtx.lineWidth = course.curbWidth;
-    mCtx.stroke();
-
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#cfb78d';
-    tCtx.lineWidth = course.roadWidth;
-    tCtx.stroke();
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#e2cda7';
-    tCtx.lineWidth = course.roadWidth - 12;
-    tCtx.stroke();
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = 'rgba(255,255,255,0.6)';
-    tCtx.lineWidth = 4;
-    tCtx.setLineDash([18, 22]);
-    tCtx.stroke();
-    tCtx.setLineDash([]);
-
-    traceTrackPath(mCtx, trackPoints);
-    mCtx.strokeStyle = '#ffffff';
-    mCtx.lineWidth = course.roadWidth + 2;
-    mCtx.stroke();
-  } else if (course.theme === 'snow') {
-    // ゆきだませつげん：新雪ダート＋氷縁石＋圧雪ロード＆雪だるま広場！
-    drawTiles('#dbeafe', '#cfe5fb');
-    mCtx.fillStyle = '#00ff00'; // 深い雪＝減速ダート
-    mCtx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
-
-    const wallMargin = 36;
-    mCtx.strokeStyle = '#0000ff';
-    mCtx.lineWidth = wallMargin * 2;
-    mCtx.strokeRect(0, 0, TEX_SIZE, TEX_SIZE);
-    tCtx.strokeStyle = '#93c5fd';
-    tCtx.lineWidth = wallMargin * 2;
-    tCtx.strokeRect(0, 0, TEX_SIZE, TEX_SIZE);
-
-    // 1) コース縁石＆広場縁石を先に描く（道と広場をシームレスに接続！）
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#ffffff';
-    tCtx.lineWidth = course.curbWidth;
-    tCtx.stroke();
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#38bdf8';
-    tCtx.lineWidth = course.curbWidth;
-    tCtx.setLineDash([20, 20]);
-    tCtx.stroke();
-    tCtx.setLineDash([]);
-
-    traceTrackPath(mCtx, trackPoints);
-    mCtx.strokeStyle = '#ff0000';
-    mCtx.lineWidth = course.curbWidth;
-    mCtx.stroke();
-
-    if (course.plaza) {
-      const { cx, cy, rx, ry } = course.plaza;
-      tCtx.beginPath();
-      tCtx.ellipse(cx, cy, rx + 11, ry + 11, 0, 0, Math.PI * 2);
-      tCtx.fillStyle = '#38bdf8';
-      tCtx.fill();
-
-      mCtx.beginPath();
-      mCtx.ellipse(cx, cy, rx + 11, ry + 11, 0, 0, Math.PI * 2);
-      mCtx.fillStyle = '#ff0000';
-      mCtx.fill();
-    }
-
-    // 2) コース路面（圧雪アイスグレー）
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#94a3b8';
-    tCtx.lineWidth = course.roadWidth;
-    tCtx.stroke();
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#eef6ff';
-    tCtx.lineWidth = course.roadWidth - 10;
-    tCtx.stroke();
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = 'rgba(56,189,248,0.45)';
-    tCtx.lineWidth = 4;
-    tCtx.setLineDash([16, 22]);
-    tCtx.stroke();
-    tCtx.setLineDash([]);
-
-    traceTrackPath(mCtx, trackPoints);
-    mCtx.strokeStyle = '#ffffff';
-    mCtx.lineWidth = course.roadWidth + 2;
-    mCtx.stroke();
-
-    // 3) 広々とした雪だるま広場（減速しない圧雪アリーナ！）
-    if (course.plaza) {
-      const { cx, cy, rx, ry } = course.plaza;
-      tCtx.beginPath();
-      tCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      tCtx.fillStyle = '#eef6ff';
-      tCtx.fill();
-      // 広場内の氷リング模様
-      tCtx.beginPath();
-      tCtx.ellipse(cx, cy, rx * 0.65, ry * 0.65, 0, 0, Math.PI * 2);
-      tCtx.strokeStyle = 'rgba(56,189,248,0.32)';
-      tCtx.lineWidth = 5;
-      tCtx.setLineDash([16, 14]);
-      tCtx.stroke();
-      tCtx.setLineDash([]);
-
-      mCtx.beginPath();
-      mCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      mCtx.fillStyle = '#ffffff';
-      mCtx.fill();
-    }
-  } else if (course.theme === 'bridge') {
-    // くらやみつりばし：透明奈落＋板張り吊り橋
-    tCtx.clearRect(0, 0, TEX_SIZE, TEX_SIZE);
-    mCtx.fillStyle = '#000000';
-    mCtx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
-
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#38bdf8';
-    tCtx.lineWidth = course.roadWidth + 6;
-    tCtx.stroke();
-
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = '#3b2416';
-    tCtx.lineWidth = course.roadWidth;
-    tCtx.stroke();
-
-    const n = trackPoints.length;
-    for (let i = 0; i < n; i++) {
-      const p0 = trackPoints[i];
-      const p1 = trackPoints[(i + 1) % n];
-      const dx = p1.x - p0.x;
-      const dy = p1.y - p0.y;
-      const dist = Math.hypot(dx, dy);
-      const ang = Math.atan2(dy, dx);
-
-      tCtx.save();
-      tCtx.translate(p0.x, p0.y);
-      tCtx.rotate(ang);
-      const plankW = Math.max(dist + 2.5, 11);
-      tCtx.fillStyle = i % 2 === 0 ? '#6e472b' : '#5c3a21';
-      tCtx.fillRect(-1, -course.roadWidth / 2 + 2, plankW, course.roadWidth - 4);
-      tCtx.fillStyle = '#26160c';
-      tCtx.fillRect(0, -course.roadWidth / 2 + 2, 2.2, course.roadWidth - 4);
-      tCtx.restore();
-    }
-
-    traceTrackPath(tCtx, trackPoints);
-    tCtx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
-    tCtx.lineWidth = 3;
-    tCtx.setLineDash([16, 20]);
-    tCtx.stroke();
-    tCtx.setLineDash([]);
-
-    traceTrackPath(mCtx, trackPoints);
-    mCtx.strokeStyle = '#ff0000';
-    mCtx.lineWidth = course.curbWidth;
-    mCtx.stroke();
-
-    traceTrackPath(mCtx, trackPoints);
-    mCtx.strokeStyle = '#ffffff';
-    mCtx.lineWidth = course.roadWidth;
-    mCtx.stroke();
-  }
-
-  drawStartAndBoosts(tCtx, mCtx, course, trackPoints);
-
-  return {
-    texCanvas,
-    maskData: mCtx.getImageData(0, 0, TEX_SIZE, TEX_SIZE).data,
-  };
-}
-
-// ==========================================
-// 3. 3Dスタートゲート＆共通小物ビルダー
+// 1. 共通パーツ（スタートゲート・山・雲）
 // ==========================================
 function buildStartGate(course, sp0, gateAngle, group) {
   const gateGroup = new THREE.Group();
@@ -458,9 +43,37 @@ function buildStartGate(course, sp0, gateAngle, group) {
     const leafCrown = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 2 + 5, 1.5, 2.6), leafMat);
     leafCrown.position.set(0, 14.3, 0);
     gateGroup.add(leftP, rightP, topLog, leafCrown);
+  } else if (course.theme === 'stadium') {
+    const steelMat = new THREE.MeshLambertMaterial({ color: '#eab308' });
+    const redGlow = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+    const whiteGlow = new THREE.MeshBasicMaterial({ color: '#fef9c3' });
+    const pillarGeo = new THREE.BoxGeometry(2.0, 15, 2.0);
+    const leftP = new THREE.Mesh(pillarGeo, steelMat);
+    leftP.position.set(-halfSpan, 7.5, 0);
+    const rightP = new THREE.Mesh(pillarGeo, steelMat);
+    rightP.position.set(halfSpan, 7.5, 0);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 2 + 4, 3.6, 2.2), redGlow);
+    bar.position.set(0, 13.8, 0);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 2 + 2, 1.0, 2.4), whiteGlow);
+    strip.position.set(0, 13.8, 0);
+    gateGroup.add(leftP, rightP, bar, strip);
+  } else if (course.theme === 'lake') {
+    const stoneMat = new THREE.MeshLambertMaterial({ color: '#fff1f2' });
+    const rubyMat = new THREE.MeshBasicMaterial({ color: '#f43f5e' });
+    const pillarGeo = new THREE.CylinderGeometry(1.0, 1.25, 13.5, 8);
+    const leftP = new THREE.Mesh(pillarGeo, stoneMat);
+    leftP.position.set(-halfSpan, 6.75, 0);
+    const rightP = new THREE.Mesh(pillarGeo, stoneMat);
+    rightP.position.set(halfSpan, 6.75, 0);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 2 + 4, 2.8, 1.8), stoneMat);
+    bar.position.set(0, 13.0, 0);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(2.4, 0), rubyMat);
+    gem.position.set(0, 16.0, 0);
+    gateGroup.add(leftP, rightP, bar, gem);
   } else {
     let barColor = '#dc2626';
     if (course.theme === 'circuit2') barColor = '#0284c7';
+    if (course.theme === 'circuit3') barColor = '#f97316';
     if (course.theme === 'meadow') barColor = '#16a34a';
     if (course.theme === 'snow') barColor = '#0ea5e9';
     const pillarGeo = new THREE.CylinderGeometry(0.9, 1.1, 13, 10);
@@ -501,25 +114,42 @@ function addClouds(worldGroup, yBase = 52) {
   }
 }
 
-function addMountains(worldGroup, color, yPos = 20) {
-  const mtnGeo = new THREE.ConeGeometry(44, 48, 6);
+function addMountains(worldGroup, color, yPos = 20, withSnowCap = false, tall = false) {
+  const h = tall ? 88 : 48;
+  const r = tall ? 56 : 44;
+  const mtnGeo = new THREE.ConeGeometry(r, h, 6);
   const mtnMat = new THREE.MeshLambertMaterial({ color });
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2;
+  const capGeo = withSnowCap ? new THREE.ConeGeometry(r * 0.34, h * 0.34, 6) : null;
+  const capMat = withSnowCap ? new THREE.MeshLambertMaterial({ color: '#fff1f2' }) : null;
+
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const g = new THREE.Group();
     const mtn = new THREE.Mesh(mtnGeo, mtnMat);
-    mtn.position.set(Math.cos(a) * 230, yPos, Math.sin(a) * 230);
-    mtn.scale.set(1.2, 0.7 + (i % 3) * 0.35, 1.2);
-    worldGroup.add(mtn);
+    g.add(mtn);
+    if (withSnowCap) {
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.position.y = h * 0.34;
+      g.add(cap);
+    }
+    const dist = tall ? 245 : 230;
+    const sy = 0.72 + (i % 3) * 0.32;
+    g.position.set(Math.cos(a) * dist, yPos, Math.sin(a) * dist);
+    g.scale.set(1.25, sy, 1.25);
+    worldGroup.add(g);
   }
 }
 
 // ==========================================
-// 4. 各コース専用の3D風景＆障害物ビルダー
+// 2. サーキット1 / 2 / 3（高原ジグザグ）
 // ==========================================
-function buildCircuitScenery(worldGroup, getSurfaceType, isC2) {
-  const colors = isC2
-    ? ['#0ea5e9', '#ffffff', '#38bdf8', '#facc15']
-    : ['#ef4444', '#facc15', '#22c55e', '#3b82f6'];
+function buildCircuitScenery(worldGroup, getSurfaceType, variant) {
+  const palettes = {
+    circuit: ['#ef4444', '#facc15', '#22c55e', '#3b82f6'],
+    circuit2: ['#0ea5e9', '#ffffff', '#38bdf8', '#facc15'],
+    circuit3: ['#f97316', '#ffffff', '#facc15', '#22c55e'],
+  };
+  const colors = palettes[variant] || palettes.circuit;
   const blockGeo = new THREE.BoxGeometry(5.5, 4.5, 5.5);
   const blockMats = colors.map((c) => new THREE.MeshLambertMaterial({ color: c }));
   const edge = WORLD_SIZE / 2 - 12;
@@ -536,11 +166,12 @@ function buildCircuitScenery(worldGroup, getSurfaceType, isC2) {
     }
   }
 
-  // 芝生の木
   const trunkGeo = new THREE.CylinderGeometry(0.7, 1.0, 3.5, 7);
   const trunkMat = new THREE.MeshLambertMaterial({ color: '#8d5524' });
   const crownGeo = new THREE.ConeGeometry(3.2, 7.5, 8);
-  const crownMat = new THREE.MeshLambertMaterial({ color: isC2 ? '#166534' : '#15803d' });
+  const crownMat = new THREE.MeshLambertMaterial({
+    color: variant === 'circuit3' ? '#14532d' : (variant === 'circuit2' ? '#166534' : '#15803d'),
+  });
   for (let i = 0; i < 65; i++) {
     const rx = (Math.sin(i * 12.9898) * 43758.5453) % 1;
     const rz = (Math.sin(i * 78.233) * 43758.5453) % 1;
@@ -564,8 +195,7 @@ function buildCircuitScenery(worldGroup, getSurfaceType, isC2) {
     }
   }
 
-  // サーキット2専用：雨上がりの大きな七色の虹！
-  if (isC2) {
+  if (variant === 'circuit2') {
     const rainbowColors = ['#ef4444', '#f97316', '#facc15', '#22c55e', '#38bdf8', '#6366f1'];
     const rainbowGroup = new THREE.Group();
     rainbowColors.forEach((col, idx) => {
@@ -580,18 +210,368 @@ function buildCircuitScenery(worldGroup, getSurfaceType, isC2) {
     worldGroup.add(rainbowGroup);
   }
 
-  addMountains(worldGroup, isC2 ? '#60a5fa' : '#38bdf8');
+  if (variant === 'circuit3') {
+    addMountains(worldGroup, '#475569', 30, true, true);
+  } else {
+    addMountains(worldGroup, variant === 'circuit2' ? '#60a5fa' : '#38bdf8');
+  }
   addClouds(worldGroup, 54);
 }
 
+// ==========================================
+// 3. ハッピースタジアム（観客席・特大ジャンプ台・赤リング！）
+// ==========================================
+function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings) {
+  const edge = WORLD_SIZE / 2 - 11; // 149
+
+  // 1) 内側の赤黄ガードフェンス
+  const wallGeo = new THREE.BoxGeometry(10, 4.2, 2.4);
+  const wallMatA = new THREE.MeshLambertMaterial({ color: '#ef4444' });
+  const wallMatB = new THREE.MeshLambertMaterial({ color: '#facc15' });
+  let wc = 0;
+  for (let d = -edge; d <= edge; d += 10) {
+    const sideSpecs = [
+      [d, 2.1, -edge, 0],
+      [d, 2.1, edge, 0],
+      [-edge, 2.1, d, Math.PI / 2],
+      [edge, 2.1, d, Math.PI / 2],
+    ];
+    for (const [bx, by, bz, ry] of sideSpecs) {
+      const m = new THREE.Mesh(wallGeo, wc % 2 === 0 ? wallMatA : wallMatB);
+      m.position.set(bx, by, bz);
+      m.rotation.y = ry;
+      worldGroup.add(m);
+      wc++;
+    }
+  }
+
+  // 2) 360度を囲む3段スタジアム観客スタンド！
+  const tierMat = new THREE.MeshLambertMaterial({ color: '#334155' });
+  const roofBandMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
+  const span = WORLD_SIZE + 36;
+  for (let t = 0; t < 3; t++) {
+    const dist = edge + 10 + t * 11;
+    const h = 7 + t * 7;
+    const boxNS = new THREE.BoxGeometry(span, h, 10);
+    const boxEW = new THREE.BoxGeometry(10, h, span);
+
+    const nStand = new THREE.Mesh(boxNS, tierMat);
+    nStand.position.set(0, h / 2, -dist);
+    const sStand = new THREE.Mesh(boxNS, tierMat);
+    sStand.position.set(0, h / 2, dist);
+    const wStand = new THREE.Mesh(boxEW, tierMat);
+    wStand.position.set(-dist, h / 2, 0);
+    const eStand = new THREE.Mesh(boxEW, tierMat);
+    eStand.position.set(dist, h / 2, 0);
+    worldGroup.add(nStand, sStand, wStand, eStand);
+  }
+  // スタジアム最上段を彩る光るゴールドバンド
+  const topDist = edge + 34;
+  for (const [x, z, sx, sz] of [
+    [0, -topDist, span, 2],
+    [0, topDist, span, 2],
+    [-topDist, 0, 2, span],
+    [topDist, 0, 2, span],
+  ]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(sx, 2.2, sz), roofBandMat);
+    band.position.set(x, 24, z);
+    worldGroup.add(band);
+  }
+
+  // 3) 600人のカラフルな観客（ピョコピョコ飛び跳ねる！）
+  const crowdCount = 600;
+  const crowdPos = new Float32Array(crowdCount * 3);
+  const crowdBaseY = new Float32Array(crowdCount);
+  const crowdPhase = new Float32Array(crowdCount);
+  const crowdCols = new Float32Array(crowdCount * 3);
+  const palette = [
+    new THREE.Color('#ff4757'), new THREE.Color('#ffd32a'),
+    new THREE.Color('#2ed573'), new THREE.Color('#1e90ff'),
+    new THREE.Color('#ff6b81'), new THREE.Color('#ffffff'),
+  ];
+  for (let i = 0; i < crowdCount; i++) {
+    const side = i % 4;
+    const tier = Math.floor(i / 4) % 3;
+    const dist = edge + 9 + tier * 11 + (Math.random() - 0.5) * 4;
+    const along = (Math.random() - 0.5) * (WORLD_SIZE - 8);
+    const y = 7.8 + tier * 7.0;
+
+    let x = 0, z = 0;
+    if (side === 0) { x = along; z = -dist; }
+    else if (side === 1) { x = along; z = dist; }
+    else if (side === 2) { x = -dist; z = along; }
+    else { x = dist; z = along; }
+
+    crowdPos[i * 3] = x;
+    crowdPos[i * 3 + 1] = y;
+    crowdPos[i * 3 + 2] = z;
+    crowdBaseY[i] = y;
+    crowdPhase[i] = Math.random() * Math.PI * 2;
+
+    const col = palette[i % palette.length];
+    crowdCols[i * 3] = col.r;
+    crowdCols[i * 3 + 1] = col.g;
+    crowdCols[i * 3 + 2] = col.b;
+  }
+  const crowdGeo = new THREE.BufferGeometry();
+  crowdGeo.setAttribute('position', new THREE.BufferAttribute(crowdPos, 3));
+  crowdGeo.setAttribute('color', new THREE.BufferAttribute(crowdCols, 3));
+  const crowdPoints = new THREE.Points(
+    crowdGeo,
+    new THREE.PointsMaterial({ size: 3.4, vertexColors: true })
+  );
+  worldGroup.add(crowdPoints);
+
+  // 4) ナイター照明塔（4隅）＋大型ビジョン（南北）
+  const poleGeo = new THREE.CylinderGeometry(1.4, 2.0, 56, 8);
+  const poleMat = new THREE.MeshLambertMaterial({ color: '#cbd5e1' });
+  const lightBoxGeo = new THREE.BoxGeometry(18, 7, 3);
+  const lightGlowMat = new THREE.MeshBasicMaterial({ color: '#fef9c3', fog: false });
+  for (const [cx, cz] of [[-175, -175], [175, -175], [-175, 175], [175, 175]]) {
+    const tower = new THREE.Group();
+    const pole = new THREE.Mesh(poleGeo, poleMat);
+    pole.position.y = 28;
+    const head = new THREE.Mesh(lightBoxGeo, lightGlowMat);
+    head.position.y = 55;
+    head.lookAt(0, 0, 0);
+    tower.add(pole, head);
+    tower.position.set(cx, 0, cz);
+    worldGroup.add(tower);
+  }
+
+  // 大型電光掲示板（北と南にドーンと設置）
+  const boardFrameMat = new THREE.MeshLambertMaterial({ color: '#0f172a' });
+  const boardScreenMat = new THREE.MeshBasicMaterial({ color: '#facc15', fog: false });
+  const boardAccentMat = new THREE.MeshBasicMaterial({ color: '#ef4444', fog: false });
+  for (const bz of [-188, 188]) {
+    const board = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(72, 24, 4), boardFrameMat);
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(64, 17, 4.5), boardScreenMat);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(64, 4.5, 4.8), boardAccentMat);
+    board.add(frame, screen, stripe);
+    board.position.set(0, 38, bz);
+    worldGroup.add(board);
+  }
+
+  // 5) 舞い散るカラフル紙吹雪パーティクル
+  const confCount = 220;
+  const confPos = new Float32Array(confCount * 3);
+  const confCols = new Float32Array(confCount * 3);
+  for (let i = 0; i < confCount; i++) {
+    confPos[i * 3] = (Math.random() - 0.5) * WORLD_SIZE;
+    confPos[i * 3 + 1] = 8 + Math.random() * 50;
+    confPos[i * 3 + 2] = (Math.random() - 0.5) * WORLD_SIZE;
+    const col = palette[i % palette.length];
+    confCols[i * 3] = col.r;
+    confCols[i * 3 + 1] = col.g;
+    confCols[i * 3 + 2] = col.b;
+  }
+  const confGeo = new THREE.BufferGeometry();
+  confGeo.setAttribute('position', new THREE.BufferAttribute(confPos, 3));
+  confGeo.setAttribute('color', new THREE.BufferAttribute(confCols, 3));
+  const confettiPoints = new THREE.Points(
+    confGeo,
+    new THREE.PointsMaterial({ size: 2.0, vertexColors: true })
+  );
+  worldGroup.add(confettiPoints);
+
+  // 6) 終盤の特大3Dジャンプ台！
+  const n = trackPoints.length;
+  if (course.jumpPadSpecs) {
+    for (const spec of course.jumpPadSpecs) {
+      const idx = spec.index % n;
+      const pA = canvasToWorld(trackPoints[idx].x, trackPoints[idx].y);
+      const pB = canvasToWorld(trackPoints[(idx + 1) % n].x, trackPoints[(idx + 1) % n].y);
+      const padAngle = Math.atan2(-(pB.x - pA.x), -(pB.z - pA.z));
+
+      const rampGroup = new THREE.Group();
+      // +Z(手前)が低く、-Z(奥)が高くなるスロープ板！
+      const slope = new THREE.Mesh(
+        new THREE.BoxGeometry(22, 0.8, 14),
+        new THREE.MeshLambertMaterial({ color: '#f97316' })
+      );
+      slope.rotation.x = 0.26;
+      slope.position.set(0, 1.65, 0);
+
+      // 中央の光るブーストストライプ
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(8, 0.9, 13.4),
+        new THREE.MeshBasicMaterial({ color: '#fef08a' })
+      );
+      stripe.rotation.x = 0.26;
+      stripe.position.set(0, 1.72, 0);
+
+      // 両脇の赤いガイドポール
+      const sideMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+      const sideGeo = new THREE.BoxGeometry(1.1, 3.8, 1.1);
+      const lp = new THREE.Mesh(sideGeo, sideMat);
+      lp.position.set(-11.2, 2.2, -6.2);
+      const rp = new THREE.Mesh(sideGeo, sideMat);
+      rp.position.set(11.2, 2.2, -6.2);
+
+      rampGroup.add(slope, stripe, lp, rp);
+      rampGroup.position.set(pA.x, 0, pA.z);
+      rampGroup.rotation.y = padAngle;
+      worldGroup.add(rampGroup);
+
+      jumpPads.push({
+        x: pA.x,
+        z: pA.z,
+        angle: padAngle,
+        halfWidth: 11.5,
+        halfLen: 7.5,
+        launchVy: spec.launchVy || 25.5,
+        boostSpeed: spec.boostSpeed || 75,
+        boostDuration: spec.boostDuration || 1.5,
+      });
+    }
+  }
+
+  // 7) 空中の巨大な赤い光るリング！
+  if (course.ringSpecs) {
+    for (const spec of course.ringSpecs) {
+      const idx = spec.index % n;
+      const pA = canvasToWorld(trackPoints[idx].x, trackPoints[idx].y);
+      const pB = canvasToWorld(trackPoints[(idx + 1) % n].x, trackPoints[(idx + 1) % n].y);
+      const ringAngle = Math.atan2(-(pB.x - pA.x), -(pB.z - pA.z));
+
+      const ringGroup = new THREE.Group();
+      // 外側の巨大な赤いリング（穴はZ軸貫通＝コース正面！）
+      const outerRing = new THREE.Mesh(
+        new THREE.TorusGeometry(spec.radius, 0.95, 12, 34),
+        new THREE.MeshBasicMaterial({ color: '#ff1e42' })
+      );
+      // 内側で輝くゴールドの炎リング
+      const innerRing = new THREE.Mesh(
+        new THREE.TorusGeometry(spec.radius - 0.85, 0.42, 10, 28),
+        new THREE.MeshBasicMaterial({ color: '#fde047' })
+      );
+      // リング周りに8個の赤い炎スパーク飾り
+      const flareGeo = new THREE.OctahedronGeometry(0.95, 0);
+      const flareMat = new THREE.MeshBasicMaterial({ color: '#fb923c' });
+      const flareGroup = new THREE.Group();
+      for (let f = 0; f < 8; f++) {
+        const fa = (f / 8) * Math.PI * 2;
+        const fl = new THREE.Mesh(flareGeo, flareMat);
+        fl.position.set(Math.cos(fa) * (spec.radius + 1.15), Math.sin(fa) * (spec.radius + 1.15), 0);
+        flareGroup.add(fl);
+      }
+
+      ringGroup.add(outerRing, innerRing, flareGroup);
+      ringGroup.position.set(pA.x, spec.height, pA.z);
+      ringGroup.rotation.y = ringAngle;
+      worldGroup.add(ringGroup);
+
+      rings.push({
+        x: pA.x,
+        z: pA.z,
+        y: spec.height,
+        radius: spec.radius,
+        angle: ringAngle,
+        mesh: ringGroup,
+        flareGroup,
+        pulseTimer: 0,
+        cooldown: 0,
+      });
+    }
+  }
+
+  return { crowdPoints, crowdBaseY, crowdPhase, confettiPoints };
+}
+
+// ==========================================
+// 4. ルビーレイク（雄大な連山を背景にした宝石の湖！）
+// ==========================================
+function buildLakeScenery(worldGroup, getSurfaceType, spinners) {
+  // 1) 外周の険しいルビー岩山壁
+  const rockGeo = new THREE.DodecahedronGeometry(5.2, 0);
+  const rockMat = new THREE.MeshLambertMaterial({ color: '#4c0519' });
+  const edge = WORLD_SIZE / 2 - 11;
+  for (let d = -edge; d <= edge; d += 12) {
+    for (const [bx, bz] of [[d, -edge], [d, edge], [-edge, d], [edge, d]]) {
+      const m = new THREE.Mesh(rockGeo, rockMat);
+      m.position.set(bx, 3.2, bz);
+      m.scale.set(1.1, 1.35, 1.1);
+      worldGroup.add(m);
+    }
+  }
+
+  // 2) 湖上に浮かぶ回転ルビー結晶＆白いヨット＆岩島
+  const rubyGeo = new THREE.OctahedronGeometry(3.4, 0);
+  const rubyMat = new THREE.MeshBasicMaterial({ color: '#ff2a5f' });
+  const rubyCoreMat = new THREE.MeshBasicMaterial({ color: '#fecdd3' });
+  const hullGeo = new THREE.BoxGeometry(2.4, 1.0, 5.2);
+  const hullMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+  const sailGeo = new THREE.ConeGeometry(2.2, 5.8, 3);
+  const sailMat = new THREE.MeshLambertMaterial({ color: '#fff1f2' });
+
+  for (let i = 0; i < 42; i++) {
+    const rx = (Math.sin(i * 29.71) * 43758.5453) % 1;
+    const rz = (Math.sin(i * 83.19) * 43758.5453) % 1;
+    const wx = (Math.abs(rx) * 0.80 - 0.40) * WORLD_SIZE;
+    const wz = (Math.abs(rz) * 0.80 - 0.40) * WORLD_SIZE;
+    if (
+      getSurfaceType(wx, wz) === 'grass' &&
+      getSurfaceType(wx + 8, wz) === 'grass' &&
+      getSurfaceType(wx - 8, wz) === 'grass' &&
+      getSurfaceType(wx, wz + 8) === 'grass' &&
+      getSurfaceType(wx, wz - 8) === 'grass'
+    ) {
+      if (i % 3 === 0) {
+        // 宙に浮かんで回るルビーの結晶！
+        const gemGroup = new THREE.Group();
+        const gem = new THREE.Mesh(rubyGeo, rubyMat);
+        gem.scale.set(0.85, 1.45, 0.85);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(4.0, 0.25, 6, 16), rubyCoreMat);
+        ring.rotation.x = Math.PI / 2;
+        gemGroup.add(gem, ring);
+        gemGroup.position.set(wx, 6.2, wz);
+        worldGroup.add(gemGroup);
+        spinners.push({ mesh: gemGroup, axis: 'y', speed: 1.2 });
+      } else if (i % 3 === 1) {
+        // 湖の白いヨット
+        const boat = new THREE.Group();
+        const hull = new THREE.Mesh(hullGeo, hullMat);
+        hull.position.y = 0.5;
+        const sail = new THREE.Mesh(sailGeo, sailMat);
+        sail.position.set(0, 3.8, 0);
+        boat.add(hull, sail);
+        boat.position.set(wx, 0, wz);
+        boat.rotation.y = i * 0.9;
+        worldGroup.add(boat);
+      } else {
+        // 湖上の小岩島
+        const rock = new THREE.Mesh(rockGeo, rockMat);
+        rock.position.set(wx, 1.5, wz);
+        rock.scale.set(1.2, 0.7, 1.2);
+        worldGroup.add(rock);
+      }
+    }
+  }
+
+  // 3) 湖の向こうに360度そびえ立つ雄大な連山（手前＆奥の2重パノラマ！）
+  addMountains(worldGroup, '#581c87', 34, true, true);
+  addMountains(worldGroup, '#881337', 16, false, false);
+
+  // 4) 夕空に輝く大きな夕日
+  const sun = new THREE.Mesh(
+    new THREE.SphereGeometry(28, 20, 20),
+    new THREE.MeshBasicMaterial({ color: '#fde047', fog: false })
+  );
+  sun.position.set(-90, 92, -230);
+  worldGroup.add(sun);
+}
+
+// ==========================================
+// 5. 既存の森・草原・雪原・吊り橋ビルダー
+// ==========================================
 function buildForestScenery(worldGroup, getSurfaceType) {
   const logGeo = new THREE.CylinderGeometry(2.8, 3.2, 7.5, 7);
   const logMat = new THREE.MeshLambertMaterial({ color: '#5c3a21' });
   const edge = WORLD_SIZE / 2 - 11;
   for (let d = -edge; d <= edge; d += 11) {
     for (const [bx, by, bz] of [
-      [d, 3.75, -edge], [d, 3.75, edge],
-      [-edge, 3.75, d], [edge, 3.75, d],
+      [d, 3.75, -edge], [d, 3.75, edge], [-edge, 3.75, d], [edge, 3.75, d],
     ]) {
       const m = new THREE.Mesh(logGeo, logMat);
       m.position.set(bx, by, bz);
@@ -605,7 +585,6 @@ function buildForestScenery(worldGroup, getSurfaceType) {
   const cone2Geo = new THREE.ConeGeometry(3.2, 6.0, 8);
   const leafDark = new THREE.MeshLambertMaterial({ color: '#15803d' });
   const leafBright = new THREE.MeshLambertMaterial({ color: '#22c55e' });
-
   const stemGeo = new THREE.CylinderGeometry(0.65, 0.85, 2.0, 8);
   const stemMat = new THREE.MeshLambertMaterial({ color: '#fef9c3' });
   const capGeo = new THREE.SphereGeometry(2.0, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
@@ -659,7 +638,6 @@ function buildForestScenery(worldGroup, getSurfaceType) {
 }
 
 function buildMeadowScenery(worldGroup, getSurfaceType, spinners) {
-  // 外周の白い牧場フェンス
   const postGeo = new THREE.BoxGeometry(1.2, 4.0, 1.2);
   const railGeoX = new THREE.BoxGeometry(12, 0.65, 0.5);
   const railGeoZ = new THREE.BoxGeometry(0.5, 0.65, 12);
@@ -667,8 +645,7 @@ function buildMeadowScenery(worldGroup, getSurfaceType, spinners) {
   const edge = WORLD_SIZE / 2 - 11;
   for (let d = -edge; d <= edge; d += 12) {
     for (const [bx, bz, isZ] of [
-      [d, -edge, false], [d, edge, false],
-      [-edge, d, true], [edge, d, true],
+      [d, -edge, false], [d, edge, false], [-edge, d, true], [edge, d, true],
     ]) {
       const p = new THREE.Mesh(postGeo, fenceMat);
       p.position.set(bx, 2.0, bz);
@@ -679,7 +656,6 @@ function buildMeadowScenery(worldGroup, getSurfaceType, spinners) {
     }
   }
 
-  // 草原の丸い広葉樹＋カラフルな大きな花
   const trunkGeo = new THREE.CylinderGeometry(0.65, 0.9, 3.8, 7);
   const trunkMat = new THREE.MeshLambertMaterial({ color: '#92400e' });
   const canopyGeo = new THREE.SphereGeometry(3.4, 10, 8);
@@ -718,7 +694,6 @@ function buildMeadowScenery(worldGroup, getSurfaceType, spinners) {
     }
   }
 
-  // クルクル回る大きな風車（草原中央＆外周に配置！）
   const towerGeo = new THREE.CylinderGeometry(2.2, 3.8, 16, 8);
   const roofGeo = new THREE.ConeGeometry(3.2, 4.0, 8);
   const bladeGeo = new THREE.BoxGeometry(1.5, 13.5, 0.35);
@@ -726,13 +701,7 @@ function buildMeadowScenery(worldGroup, getSurfaceType, spinners) {
   const roofMat = new THREE.MeshLambertMaterial({ color: '#dc2626' });
   const bladeMat = new THREE.MeshLambertMaterial({ color: '#fef08a' });
 
-  const windmillSpots = [
-    [540, 420, 0.4],
-    [600, 620, -0.6],
-    [130, 120, 0.9],
-    [120, 890, 2.2],
-  ];
-  for (const [cx, cy, rotY] of windmillSpots) {
+  for (const [cx, cy, rotY] of [[540, 420, 0.4], [600, 620, -0.6], [130, 120, 0.9], [120, 890, 2.2]]) {
     const w = canvasToWorld(cx, cy);
     if (getSurfaceType(w.x, w.z) !== 'grass') continue;
     const mill = new THREE.Group();
@@ -750,14 +719,13 @@ function buildMeadowScenery(worldGroup, getSurfaceType, spinners) {
     mill.position.set(w.x, 0, w.z);
     mill.rotation.y = rotY;
     worldGroup.add(mill);
-    spinners.push(hub);
+    spinners.push({ mesh: hub, axis: 'z', speed: -1.1 });
   }
 
   addMountains(worldGroup, '#4ade80', 18);
   addClouds(worldGroup, 56);
 }
 
-// 可愛い3D雪だるまを作成（当たり判定＆ボヨヨン揺れ対応）
 function createSnowmanMesh(scale = 1, scarfColor = '#ef4444') {
   const group = new THREE.Group();
   const snowMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
@@ -766,33 +734,23 @@ function createSnowmanMesh(scale = 1, scarfColor = '#ef4444') {
   const scarfMat = new THREE.MeshLambertMaterial({ color: scarfColor });
   const hatMat = new THREE.MeshLambertMaterial({ color: scarfColor === '#ef4444' ? '#2563eb' : '#dc2626' });
 
-  // 下玉＆上玉
   const bottomBall = new THREE.Mesh(new THREE.SphereGeometry(1.55, 12, 10), snowMat);
   bottomBall.position.y = 1.4;
   const topBall = new THREE.Mesh(new THREE.SphereGeometry(1.08, 12, 10), snowMat);
   topBall.position.y = 3.55;
-
-  // マフラー
   const scarf = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.45, 10), scarfMat);
   scarf.position.y = 2.65;
-
-  // バケツ帽子
   const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 1.05, 10), hatMat);
   hat.position.set(0, 4.9, 0);
   hat.rotation.z = 0.12;
-
-  // 目＆にんじんの鼻
   const eyeGeo = new THREE.SphereGeometry(0.15, 6, 6);
   const eyeL = new THREE.Mesh(eyeGeo, darkMat);
   eyeL.position.set(-0.36, 3.8, 0.96);
   const eyeR = new THREE.Mesh(eyeGeo, darkMat);
   eyeR.position.set(0.36, 3.8, 0.96);
-
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.85, 7), noseMat);
   nose.rotation.x = Math.PI / 2;
   nose.position.set(0, 3.55, 1.32);
-
-  // 影
   const sh = new THREE.Mesh(
     new THREE.CircleGeometry(1.7, 14),
     new THREE.MeshBasicMaterial({ color: '#0f172a', transparent: true, opacity: 0.25 })
@@ -806,7 +764,6 @@ function createSnowmanMesh(scale = 1, scarfColor = '#ef4444') {
 }
 
 function buildSnowScenery(worldGroup, course, trackPoints, getSurfaceType, obstacles) {
-  // 1) 外周の氷ブロック壁
   const iceGeo = new THREE.BoxGeometry(5.8, 5.0, 5.8);
   const iceMatA = new THREE.MeshLambertMaterial({ color: '#bae6fd' });
   const iceMatB = new THREE.MeshLambertMaterial({ color: '#ffffff' });
@@ -814,8 +771,7 @@ function buildSnowScenery(worldGroup, course, trackPoints, getSurfaceType, obsta
   let ci = 0;
   for (let d = -edge; d <= edge; d += 12) {
     for (const [bx, by, bz] of [
-      [d, 2.5, -edge], [d, 2.5, edge],
-      [-edge, 2.5, d], [edge, 2.5, d],
+      [d, 2.5, -edge], [d, 2.5, edge], [-edge, 2.5, d], [edge, 2.5, d],
     ]) {
       const m = new THREE.Mesh(iceGeo, ci % 2 === 0 ? iceMatA : iceMatB);
       m.position.set(bx, by, bz);
@@ -826,9 +782,7 @@ function buildSnowScenery(worldGroup, course, trackPoints, getSurfaceType, obsta
 
   const scarfPalette = ['#ef4444', '#22c55e', '#f59e0b', '#ec4899', '#3b82f6'];
   let smCount = 0;
-
   const tryAddSnowman = (wx, wz, scale, faceAngle) => {
-    // すでに近くに雪だるまがある場合はスキップ（重なり防止）
     for (const o of obstacles) {
       if (Math.hypot(o.x - wx, o.z - wz) < 8.5) return;
     }
@@ -836,18 +790,10 @@ function buildSnowScenery(worldGroup, course, trackPoints, getSurfaceType, obsta
     mesh.position.set(wx, 0, wz);
     mesh.rotation.y = faceAngle;
     worldGroup.add(mesh);
-    obstacles.push({
-      x: wx,
-      z: wz,
-      radius: 1.72 * scale,
-      mesh,
-      hitTimer: 0,
-      type: 'snowman',
-    });
+    obstacles.push({ x: wx, z: wz, radius: 1.72 * scale, mesh, hitTimer: 0, type: 'snowman' });
     smCount++;
   };
 
-  // 2) 雪だるま広場にたくさんの雪だるま（当たり判定あり！）
   if (course.plazaSnowmen) {
     for (const [cx, cy, sc] of course.plazaSnowmen) {
       const w = canvasToWorld(cx, cy);
@@ -855,28 +801,22 @@ function buildSnowScenery(worldGroup, course, trackPoints, getSurfaceType, obsta
     }
   }
 
-  // 3) コースの端の所々にも雪だるま（当たり判定あり！）
   const n = trackPoints.length;
   const halfRoadWorld = (course.roadWidth / 2) * (WORLD_SIZE / TEX_SIZE);
-  const edgeOffset = halfRoadWorld - 1.3; // コースの端ギリギリ内側！
+  const edgeOffset = halfRoadWorld - 1.3;
   const plaza = course.plaza;
-
   for (let i = 16; i < n - 14; i += 15) {
-    // ダッシュパネルのすぐ近くは避ける
     const nearBoost = course.boostIndices.some((b) => {
       const diff = Math.abs((b % n) - i);
       return diff < 7 || diff > n - 7;
     });
     if (nearBoost) continue;
-
     const pt = trackPoints[i];
-    // 広場の中は専用配置に任せる
     if (plaza) {
       const nx = (pt.x - plaza.cx) / (plaza.rx + 28);
       const ny = (pt.y - plaza.cy) / (plaza.ry + 28);
       if (nx * nx + ny * ny <= 1.05) continue;
     }
-
     const p0 = canvasToWorld(pt.x, pt.y);
     const p1 = canvasToWorld(trackPoints[(i + 1) % n].x, trackPoints[(i + 1) % n].y);
     const dx = p1.x - p0.x;
@@ -885,20 +825,19 @@ function buildSnowScenery(worldGroup, course, trackPoints, getSurfaceType, obsta
     const rx = -dz / len;
     const rz = dx / len;
     const side = (Math.floor(i / 15) % 2 === 0) ? 1 : -1;
-
-    const sx = p0.x + rx * edgeOffset * side;
-    const sz = p0.z + rz * edgeOffset * side;
-    const faceInward = Math.atan2(-rx * side, -rz * side);
-    tryAddSnowman(sx, sz, 0.96, faceInward);
+    tryAddSnowman(
+      p0.x + rx * edgeOffset * side,
+      p0.z + rz * edgeOffset * side,
+      0.96,
+      Math.atan2(-rx * side, -rz * side)
+    );
   }
 
-  // 4) 雪をかぶった白いモミの木（コース外の新雪エリア）
   const trunkGeo = new THREE.CylinderGeometry(0.75, 1.05, 3.6, 7);
   const trunkMat = new THREE.MeshLambertMaterial({ color: '#6b4226' });
   const snowConeGeo = new THREE.ConeGeometry(3.5, 7.6, 8);
   const snowConeMat = new THREE.MeshLambertMaterial({ color: '#f0f9ff' });
   const pineConeMat = new THREE.MeshLambertMaterial({ color: '#0f766e' });
-
   for (let i = 0; i < 85; i++) {
     const rx = (Math.sin(i * 41.23) * 43758.5453) % 1;
     const rz = (Math.sin(i * 97.11) * 43758.5453) % 1;
@@ -928,7 +867,6 @@ function buildSnowScenery(worldGroup, course, trackPoints, getSurfaceType, obsta
   addMountains(worldGroup, '#e0f2fe', 20);
   addClouds(worldGroup, 58);
 
-  // 5) ふわふわ降る雪パーティクル
   const snowCount = 320;
   const positions = new Float32Array(snowCount * 3);
   for (let i = 0; i < snowCount; i++) {
@@ -973,15 +911,12 @@ function buildBridgeScenery(worldGroup, course, trackPoints) {
     for (const side of [-1, 1]) {
       const px = p0.x + rx * halfBridgeWorld * side;
       const pz = p0.z + rz * halfBridgeWorld * side;
-
       const post = new THREE.Mesh(postGeo, postMat);
       post.position.set(px, 2.0, pz);
       worldGroup.add(post);
-
       const lantern = new THREE.Mesh(lanternGeo, lMat);
       lantern.position.set(px, 4.9, pz);
       worldGroup.add(lantern);
-
       const topVec = new THREE.Vector3(px, 3.6, pz);
       if (side === -1) leftTops.push(topVec);
       else rightTops.push(topVec);
@@ -1033,12 +968,11 @@ function buildBridgeScenery(worldGroup, course, trackPoints) {
   worldGroup.add(
     new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#e0f2fe', size: 2.2, fog: false }))
   );
-
   addMountains(worldGroup, '#171f42', 8);
 }
 
 // ==========================================
-// 5. コースを丸ごと構築して返すメイン関数
+// 6. コースを丸ごと構築して返すメイン関数
 // ==========================================
 export function buildCourseRuntime(courseId, renderer) {
   const course = getCourseById(courseId);
@@ -1067,8 +1001,11 @@ export function buildCourseRuntime(courseId, renderer) {
 
   const worldGroup = new THREE.Group();
   const obstacles = [];
+  const jumpPads = [];
+  const rings = [];
   const spinners = [];
   let snowPoints = null;
+  let stadiumFx = null;
 
   const groundTex = new THREE.CanvasTexture(texCanvas);
   groundTex.colorSpace = THREE.SRGBColorSpace;
@@ -1090,10 +1027,8 @@ export function buildCourseRuntime(courseId, renderer) {
 
   buildStartGate(course, startWorld, startAngle, worldGroup);
 
-  if (course.theme === 'circuit') {
-    buildCircuitScenery(worldGroup, getSurfaceType, false);
-  } else if (course.theme === 'circuit2') {
-    buildCircuitScenery(worldGroup, getSurfaceType, true);
+  if (course.theme === 'circuit' || course.theme === 'circuit2' || course.theme === 'circuit3') {
+    buildCircuitScenery(worldGroup, getSurfaceType, course.theme);
   } else if (course.theme === 'forest') {
     buildForestScenery(worldGroup, getSurfaceType);
   } else if (course.theme === 'meadow') {
@@ -1102,27 +1037,67 @@ export function buildCourseRuntime(courseId, renderer) {
     snowPoints = buildSnowScenery(worldGroup, course, trackPoints, getSurfaceType, obstacles);
   } else if (course.theme === 'bridge') {
     buildBridgeScenery(worldGroup, course, trackPoints);
+  } else if (course.theme === 'stadium') {
+    stadiumFx = buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings);
+  } else if (course.theme === 'lake') {
+    buildLakeScenery(worldGroup, getSurfaceType, spinners);
   }
 
-  // 風車の回転・雪の降下・ぶつかった雪だるまのボヨヨン揺れ更新
+  let sceneryClock = 0;
+
   function updateScenery(dt) {
-    for (const hub of spinners) {
-      hub.rotation.z -= dt * 1.1;
+    sceneryClock += dt;
+
+    for (const sp of spinners) {
+      sp.mesh.rotation[sp.axis] += dt * sp.speed;
     }
 
+    // 降雪アニメーション
     if (snowPoints) {
       const posAttr = snowPoints.geometry.getAttribute('position');
       const arr = posAttr.array;
       for (let i = 0; i < arr.length; i += 3) {
         arr[i + 1] -= 9.5 * dt;
         arr[i] += Math.sin(arr[i + 1] * 0.25 + i) * 1.2 * dt;
-        if (arr[i + 1] < 0) {
-          arr[i + 1] = 48;
-        }
+        if (arr[i + 1] < 0) arr[i + 1] = 48;
       }
       posAttr.needsUpdate = true;
     }
 
+    // ハッピースタジアム：観客のピョコピョコ応援＆紙吹雪
+    if (stadiumFx) {
+      const cPos = stadiumFx.crowdPoints.geometry.getAttribute('position');
+      const cArr = cPos.array;
+      for (let i = 0; i < stadiumFx.crowdBaseY.length; i++) {
+        const bounce = Math.abs(Math.sin(sceneryClock * 6.5 + stadiumFx.crowdPhase[i])) * 1.6;
+        cArr[i * 3 + 1] = stadiumFx.crowdBaseY[i] + bounce;
+      }
+      cPos.needsUpdate = true;
+
+      const fPos = stadiumFx.confettiPoints.geometry.getAttribute('position');
+      const fArr = fPos.array;
+      for (let i = 0; i < fArr.length; i += 3) {
+        fArr[i + 1] -= 7.2 * dt;
+        fArr[i] += Math.sin(sceneryClock * 2.5 + i) * 2.5 * dt;
+        if (fArr[i + 1] < 4) fArr[i + 1] = 56;
+      }
+      fPos.needsUpdate = true;
+    }
+
+    // 赤い光るリングの炎回転＆通過時の拡大パルス演出
+    for (const ring of rings) {
+      if (ring.cooldown > 0) ring.cooldown = Math.max(0, ring.cooldown - dt);
+      if (ring.flareGroup) ring.flareGroup.rotation.z += dt * 2.8;
+      if (ring.pulseTimer > 0) {
+        ring.pulseTimer = Math.max(0, ring.pulseTimer - dt);
+        const s = 1 + Math.sin((ring.pulseTimer / 0.55) * Math.PI) * 0.32;
+        ring.mesh.scale.setScalar(s);
+      } else if (ring.mesh.scale.x !== 1) {
+        ring.mesh.scale.setScalar(1);
+      }
+    }
+
+    // 衝突した雪だるまのボヨヨン揺れ
     for (const obs of obstacles) {
       if (obs.hitTimer > 0) {
         obs.hitTimer = Math.max(0, obs.hitTimer - dt);
@@ -1171,12 +1146,22 @@ export function buildCourseRuntime(courseId, renderer) {
     ctx.lineWidth = 75;
     ctx.stroke();
 
-    // 広場があるコースはミニマップにも広場を描画！
     if (course.plaza) {
       ctx.beginPath();
       ctx.ellipse(course.plaza.cx, course.plaza.cy, course.plaza.rx, course.plaza.ry, 0, 0, Math.PI * 2);
       ctx.fillStyle = course.minimapColor;
       ctx.fill();
+    }
+
+    // 赤いリング位置をミニマップにも表示！
+    if (course.ringSpecs) {
+      ctx.fillStyle = '#ff1e42';
+      for (const spec of course.ringSpecs) {
+        const pt = trackPoints[spec.index % trackPoints.length];
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 44, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.fillStyle = '#facc15';
@@ -1193,6 +1178,8 @@ export function buildCourseRuntime(courseId, renderer) {
     startAngle,
     worldGroup,
     obstacles,
+    jumpPads,
+    rings,
     updateScenery,
     getSurfaceType,
     findNearestTrackPoint,
