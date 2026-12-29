@@ -118,7 +118,7 @@
       top: 38%;
       left: 50%;
       transform: translate(-50%, -50%);
-      font-size: 46px;
+      font-size: 44px;
       font-weight: 900;
       color: #fff200;
       text-shadow: 0 4px 0 #d94600, 0 8px 20px rgba(0,0,0,0.75);
@@ -288,7 +288,7 @@
       box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
     }
 
-    /* カップカード（第1リーフ／第2レインで色分け！） */
+    /* カップカード（第1リーフ／第2レイン／第3マウンテンで色分け！） */
     .cup-card {
       background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
       border: 3px solid #f59e0b;
@@ -300,6 +300,10 @@
     .cup-card.cup-rain {
       background: linear-gradient(135deg, #f0f9ff 0%, #dbeafe 100%);
       border-color: #0284c7;
+    }
+    .cup-card.cup-mountain {
+      background: linear-gradient(135deg, #fff1f2 0%, #ffedd5 100%);
+      border-color: #e11d48;
     }
     .cup-header {
       display: flex;
@@ -316,6 +320,9 @@
     .cup-card.cup-rain .cup-name {
       color: #075985;
     }
+    .cup-card.cup-mountain .cup-name {
+      color: #9f1239;
+    }
     .cup-best {
       font-size: 11px;
       font-weight: 800;
@@ -329,6 +336,10 @@
     .cup-card.cup-rain .cup-best {
       color: #0369a1;
       border-color: #7dd3fc;
+    }
+    .cup-card.cup-mountain .cup-best {
+      color: #be123c;
+      border-color: #fda4af;
     }
     .cup-course-pills {
       display: flex;
@@ -348,7 +359,7 @@
       color: #1e293b;
     }
 
-    /* フリーラン（カップ見出し＋コース一覧） */
+    /* コース個別一覧 */
     .course-group-title {
       font-size: 13px;
       font-weight: 900;
@@ -434,12 +445,20 @@
       border-color: #bae6fd;
       box-shadow: 0 4px 0 #0c4a6e;
     }
+    .primary-btn.mountain-btn {
+      background: linear-gradient(180deg, #f97316 0%, #be123c 100%);
+      border-color: #fde68a;
+      box-shadow: 0 4px 0 #881337;
+    }
     .primary-btn:active {
       transform: translateY(2px);
       box-shadow: 0 2px 0 #7f1d1d;
     }
     .primary-btn.blue-btn:active {
       box-shadow: 0 2px 0 #0c4a6e;
+    }
+    .primary-btn.mountain-btn:active {
+      box-shadow: 0 2px 0 #881337;
     }
     .secondary-btn {
       background: #e2e8f0;
@@ -494,7 +513,7 @@
       #steerPad { width: 148px; height: 72px; }
       #driftBtn { width: 76px; height: 76px; font-size: 12px; }
       #minimapWrap { width: 78px; height: 78px; }
-      #centerBanner { font-size: 38px; }
+      #centerBanner { font-size: 36px; }
     }
   </style>
 </head>
@@ -543,19 +562,19 @@
     <!-- 1) メインメニュー -->
     <div class="card" id="menuView">
       <h1>🏎️ SUPER POCKET KART</h1>
-      <div class="version-tag">Ver 0.3 — 第2カップ「レインカップ」追加！</div>
+      <div class="version-tag">Ver 0.4 — 第3カップ「マウンテンカップ」追加！</div>
 
       <div class="mode-tabs">
         <button id="tabCup" class="mode-tab active">🏆 カップ戦</button>
         <button id="tabFree" class="mode-tab">🗺️ コース選択</button>
       </div>
 
-      <!-- カップ戦パネル（JSで生成） -->
+      <!-- カップ戦パネル -->
       <div id="cupPanel">
         <div id="cupList"></div>
       </div>
 
-      <!-- コース個別選択パネル（JSで生成） -->
+      <!-- コース個別選択パネル -->
       <div id="freePanel" class="hidden">
         <div id="courseList"></div>
       </div>
@@ -564,7 +583,7 @@
         <b>🎮 操作のコツ</b><br>
         ・左の <b>◀ ▶</b> でハンドル（指スライド対応）<br>
         ・曲がりながら <b>DRIFT</b> 長押し→火花で離すと<b>ミニターボ！</b><br>
-        ・<b>ゆきだませつげん</b>の雪だるまに当たると弾かれるよ！
+        ・<b>ハッピースタジアム</b>終盤の特大ジャンプ台で<b>赤いリング</b>をくぐろう！
       </div>
       <div id="bgmStatus">🎵 BGM準備中...</div>
     </div>
@@ -580,6 +599,6 @@
     </div>
   </div>
 
-  <script type="module" src="./main.js?v=3"></script>
+  <script type="module" src="./main.js?v=4"></script>
 </body>
 </html>
