@@ -1,6 +1,6 @@
 // ==========================================
 // サウンド・シームレスBGM・スタジアム観客歓声モジュール
-// （音割れ・ノイズ完全対策＋トランペット＆重厚ドラム＆リコーダー版）
+// （トランペット＆重厚ドラム＆スプラッシュシンバル＆タンバリン版）
 // ==========================================
 
 const BGM_CANDIDATES = [
@@ -48,7 +48,7 @@ function midiToFreq(m) {
   return 440 * Math.pow(2, (m - 69) / 12);
 }
 
-// 全音声の出口にリミッターを配置して音割れ（クリッピング）を物理的にゼロ化！
+// 全音声の出口にリミッターを配置して音割れ（クリッピング）を物理的にゼロ化
 export function initAudio() {
   if (!audioCtx) {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -123,7 +123,7 @@ export async function preloadBgm(statusEl) {
       if (res.ok) {
         bgmRawBytes = await res.arrayBuffer();
         if (statusEl) {
-          statusEl.textContent = `🎵 BGM準備OK（つりばし: ${url.replace('./', '')} / スタジアム: トランペット＆リコーダー版）`;
+          statusEl.textContent = `🎵 BGM準備OK（つりばし: ${url.replace('./', '')} / スタジアム: トランペット＆シンバル版）`;
           statusEl.style.color = '#15803d';
         }
         return;
@@ -131,13 +131,13 @@ export async function preloadBgm(statusEl) {
     } catch (_) {}
   }
   if (statusEl) {
-    statusEl.textContent = '🎵 ハッピースタジアムBGM内蔵OK（トランペット＆リコーダー版）';
+    statusEl.textContent = '🎵 ハッピースタジアムBGM内蔵OK（トランペット＆シンバル版）';
     statusEl.style.color = '#0369a1';
   }
 }
 
 // ==========================================
-// 2. ハッピースタジアム専用BGM（トランペット＆重厚ドラム＆リコーダー）
+// 2. ハッピースタジアム専用BGM（トランペット＆重厚ドラム＆小さいシンバル）
 // ==========================================
 const STADIUM_BPM = 144;
 const STEP_DUR = 60 / STADIUM_BPM / 2; // 8分音符（約0.208秒）
@@ -176,28 +176,6 @@ const STADIUM_CHORDS = [
   [62, 67, 71], // G
 ];
 
-// 🪈 たまに可愛く鳴るソプラノリコーダーの合いの手（128ステップ＝16小節周期）
-// トランペットの休符や折り返しの隙間に「ピロリ♪」と顔を出します！
-const RECORDER_ACCENTS = {
-  // 1周目：Bar 2 終わりの可愛い合いの手
-  13: [84, 0.85], // 高いド
-  14: [86, 0.85], // 高いレ
-  15: [88, 1.35], // 高いミ♪
-  // 1周目：Bar 4 キメの合間にキラッと
-  29: [91, 0.90], // 高いソ
-  31: [88, 1.10], // 高いミ♪
-  // 2周目：Bar 6〜7 の折り返しオブリガート
-  109: [91, 0.85], // 高いソ
-  110: [89, 0.85], // 高いファ
-  111: [88, 0.85], // 高いミ
-  112: [86, 1.45], // 高いレ♪
-  // 2周目：Bar 8 最後に可愛く駆け上がって頭へバトンタッチ！
-  124: [79, 0.80], // ソ
-  125: [81, 0.80], // ラ
-  126: [83, 0.80], // シ
-  127: [84, 1.35], // 高いド♪
-};
-
 function ensureDrumNoiseBuffer() {
   if (!audioCtx || drumNoiseBuffer) return;
   const len = Math.floor(audioCtx.sampleRate * 0.55);
@@ -209,7 +187,7 @@ function ensureDrumNoiseBuffer() {
   drumNoiseBuffer = buf;
 }
 
-// 🎺 クリーン＆華やかなトランペット（不連続クリックゼロ・適正ゲイン）
+// 🎺 クリーン＆華やかなトランペット（クリックゼロ・適正ゲイン）
 function playTrumpetNote(midi, time, duration, targetBus) {
   const freq = midiToFreq(midi);
 
@@ -224,7 +202,6 @@ function playTrumpetNote(midi, time, duration, targetBus) {
   osc2.frequency.exponentialRampToValueAtTime(freq, time + 0.024);
   osc2.detune.setValueAtTime(6.5, time);
 
-  // 2本合算しても過大入力にならないよう0.5ずつミックス
   const preMix = audioCtx.createGain();
   preMix.gain.value = 0.5;
   osc1.connect(preMix);
@@ -245,7 +222,6 @@ function playTrumpetNote(midi, time, duration, targetBus) {
     vibLfo.stop(time + duration + 0.05);
   }
 
-  // 金管らしい吹き始めスウェル（過剰共振させない安全なQ=1.1）
   const lp = audioCtx.createBiquadFilter();
   lp.type = 'lowpass';
   lp.Q.value = 1.1;
@@ -253,14 +229,12 @@ function playTrumpetNote(midi, time, duration, targetBus) {
   lp.frequency.exponentialRampToValueAtTime(3400, time + 0.045);
   lp.frequency.exponentialRampToValueAtTime(2200, time + Math.max(0.09, duration * 0.8));
 
-  // トランペットのベル共鳴（1420Hzを自然に強調）
   const bell = audioCtx.createBiquadFilter();
   bell.type = 'peaking';
   bell.frequency.value = 1420;
   bell.Q.value = 1.6;
   bell.gain.value = 4.5;
 
-  // すべて連続ランプで繋ぎクリックノイズを完全防止！
   const amp = audioCtx.createGain();
   const sustainEnd = Math.max(time + 0.05, time + duration - 0.045);
   amp.gain.setValueAtTime(0.0001, time);
@@ -279,75 +253,8 @@ function playTrumpetNote(midi, time, duration, targetBus) {
   osc2.stop(time + duration + 0.045);
 }
 
-// 🪈 可愛くて澄んだリコーダー合成（純サイン＋薄い3倍音＋吹き始めの「フッ」息音）
-function playRecorderNote(midi, time, duration, targetBus) {
-  const freq = midiToFreq(midi);
-
-  const mainOsc = audioCtx.createOscillator();
-  mainOsc.type = 'sine';
-  mainOsc.frequency.setValueAtTime(freq * 0.996, time);
-  mainOsc.frequency.exponentialRampToValueAtTime(freq, time + 0.02);
-
-  // ほんのわずかな木管倍音
-  const overOsc = audioCtx.createOscillator();
-  overOsc.type = 'triangle';
-  overOsc.frequency.setValueAtTime(freq, time);
-  const overGain = audioCtx.createGain();
-  overGain.gain.value = 0.16;
-
-  // 優しいリコーダーの揺らぎビブラート
-  const vibLfo = audioCtx.createOscillator();
-  const vibGain = audioCtx.createGain();
-  vibLfo.type = 'sine';
-  vibLfo.frequency.value = 5.0;
-  vibGain.gain.setValueAtTime(0.001, time);
-  vibGain.gain.linearRampToValueAtTime(5.0, time + 0.14);
-  vibLfo.connect(vibGain);
-  vibGain.connect(mainOsc.detune);
-  vibGain.connect(overOsc.detune);
-  vibLfo.start(time);
-  vibLfo.stop(time + duration + 0.05);
-
-  const amp = audioCtx.createGain();
-  const sustainEnd = Math.max(time + 0.04, time + duration - 0.04);
-  amp.gain.setValueAtTime(0.0001, time);
-  amp.gain.linearRampToValueAtTime(0.11, time + 0.022);
-  amp.gain.linearRampToValueAtTime(0.095, sustainEnd);
-  amp.gain.exponentialRampToValueAtTime(0.0001, time + duration + 0.03);
-
-  mainOsc.connect(amp);
-  overOsc.connect(overGain);
-  overGain.connect(amp);
-  amp.connect(targetBus);
-
-  mainOsc.start(time);
-  overOsc.start(time);
-  mainOsc.stop(time + duration + 0.045);
-  overOsc.stop(time + duration + 0.045);
-
-  // 吹き始めの「フッ」という極小の息音（リコーダーらしさの決め手！）
-  if (drumNoiseBuffer) {
-    const breath = audioCtx.createBufferSource();
-    breath.buffer = drumNoiseBuffer;
-    const bp = audioCtx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = Math.min(3400, freq * 2.1);
-    bp.Q.value = 2.5;
-    const bg = audioCtx.createGain();
-    bg.gain.setValueAtTime(0.0001, time);
-    bg.gain.linearRampToValueAtTime(0.022, time + 0.008);
-    bg.gain.exponentialRampToValueAtTime(0.0001, time + 0.036);
-    breath.connect(bp);
-    bp.connect(bg);
-    bg.connect(targetBus);
-    breath.start(time);
-    breath.stop(time + 0.045);
-  }
-}
-
 // 🥁 歪みノイズゼロ＆ズッシリ重厚な3層バスドラム
 function playHeavyKick(time, targetBus, accent = 1.0) {
-  // 層1：太く沈むサブ低音
   const sub = audioCtx.createOscillator();
   const subG = audioCtx.createGain();
   sub.type = 'sine';
@@ -362,7 +269,6 @@ function playHeavyKick(time, targetBus, accent = 1.0) {
   sub.start(time);
   sub.stop(time + 0.28);
 
-  // 層2：スマホスピーカーでも重みをしっかり届ける温かな中低音ボディ
   const weight = audioCtx.createOscillator();
   const weightLp = audioCtx.createBiquadFilter();
   const weightG = audioCtx.createGain();
@@ -380,7 +286,6 @@ function playHeavyKick(time, targetBus, accent = 1.0) {
   weight.start(time);
   weight.stop(time + 0.2);
 
-  // 層3：皮を叩く芯のあるビーターアタック
   const punch = audioCtx.createOscillator();
   const punchG = audioCtx.createGain();
   punch.type = 'triangle';
@@ -420,7 +325,7 @@ function playHeavySnare(time, targetBus) {
 
     const nG = audioCtx.createGain();
     nG.gain.setValueAtTime(0.0001, time);
-    nG.gain.linearRampToValueAtTime(0.18, time + 0.004);
+    nG.gain.linearRampToValueAtTime(0.17, time + 0.004);
     nG.gain.exponentialRampToValueAtTime(0.0001, time + 0.17);
 
     noise.connect(filt);
@@ -451,7 +356,7 @@ function playHeavyTom(time, startFreq, endFreq, targetBus) {
   osc.stop(time + 0.23);
 }
 
-// ✨ 上品なクラッシュシンバル
+// ✨ 節目のクラッシュシンバル
 function playCrashCymbal(time, targetBus) {
   if (!drumNoiseBuffer) return;
   const src = audioCtx.createBufferSource();
@@ -461,22 +366,119 @@ function playCrashCymbal(time, targetBus) {
   hp.frequency.value = 4800;
   const lp = audioCtx.createBiquadFilter();
   lp.type = 'lowpass';
-  lp.frequency.value = 10500;
+  lp.frequency.value = 10200;
   const g = audioCtx.createGain();
   g.gain.setValueAtTime(0.0001, time);
-  g.gain.linearRampToValueAtTime(0.085, time + 0.008);
-  g.gain.exponentialRampToValueAtTime(0.0001, time + 0.45);
+  g.gain.linearRampToValueAtTime(0.075, time + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, time + 0.44);
   src.connect(hp);
   hp.connect(lp);
   lp.connect(g);
   g.connect(targetBus);
   src.start(time);
-  src.stop(time + 0.48);
+  src.stop(time + 0.47);
+}
+
+// ✨ 小さいシンバル①：スプラッシュシンバル（澄んだ金属倍音＋歯切れ良い「シャッ！」）
+function playSplashCymbal(time, targetBus, accent = 1.0) {
+  const mix = audioCtx.createGain();
+  const hp = audioCtx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 3400;
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 10500;
+
+  const amp = audioCtx.createGain();
+  amp.gain.setValueAtTime(0.0001, time);
+  amp.gain.linearRampToValueAtTime(0.055 * accent, time + 0.004);
+  amp.gain.exponentialRampToValueAtTime(0.0001, time + 0.24);
+
+  // 非整数倍音の金属共鳴で「小さいシンバル」特有の澄んだ響きを作る
+  const metalFreqs = [3120, 4180, 5430, 6790];
+  for (const f of metalFreqs) {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(f, time);
+    const og = audioCtx.createGain();
+    og.gain.value = 0.22;
+    osc.connect(og);
+    og.connect(mix);
+    osc.start(time);
+    osc.stop(time + 0.26);
+  }
+
+  // 金属のキラキラした息吹（クリーンな帯域制限ノイズ）
+  if (drumNoiseBuffer) {
+    const nSrc = audioCtx.createBufferSource();
+    nSrc.buffer = drumNoiseBuffer;
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 6200;
+    bp.Q.value = 1.4;
+    const ng = audioCtx.createGain();
+    ng.gain.value = 0.65;
+    nSrc.connect(bp);
+    bp.connect(ng);
+    ng.connect(mix);
+    nSrc.start(time);
+    nSrc.stop(time + 0.26);
+  }
+
+  mix.connect(hp);
+  hp.connect(lp);
+  lp.connect(amp);
+  amp.connect(targetBus);
+}
+
+// 🔔 小さいシンバル②：タンバリンのジングル（明るく刻む「チッ・シャッ！」）
+function playTambourine(time, targetBus, accent = 1.0) {
+  const mix = audioCtx.createGain();
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 10800;
+
+  const amp = audioCtx.createGain();
+  amp.gain.setValueAtTime(0.0001, time);
+  amp.gain.linearRampToValueAtTime(0.042 * accent, time + 0.003);
+  amp.gain.exponentialRampToValueAtTime(0.0001, time + 0.085);
+
+  // 小さな金属板（ジングル）の澄んだ高音成分
+  for (const f of [5280, 6910, 8420]) {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f, time);
+    const og = audioCtx.createGain();
+    og.gain.value = 0.24;
+    osc.connect(og);
+    og.connect(mix);
+    osc.start(time);
+    osc.stop(time + 0.095);
+  }
+
+  if (drumNoiseBuffer) {
+    const nSrc = audioCtx.createBufferSource();
+    nSrc.buffer = drumNoiseBuffer;
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 7800;
+    bp.Q.value = 2.0;
+    const ng = audioCtx.createGain();
+    ng.gain.value = 0.55;
+    nSrc.connect(bp);
+    bp.connect(ng);
+    ng.connect(mix);
+    nSrc.start(time);
+    nSrc.stop(time + 0.095);
+  }
+
+  mix.connect(lp);
+  lp.connect(amp);
+  amp.connect(targetBus);
 }
 
 function scheduleStadiumStep(stepIdx, time) {
   if (!audioCtx || !synthComp || !brassBus) return;
-  const s128 = stepIdx % 128;
   const s = stepIdx % 64;
   const bar = Math.floor(s / 8);
   const beatInBar = s % 8;
@@ -487,12 +489,6 @@ function scheduleStadiumStep(stepIdx, time) {
     const nextRest = STADIUM_LEAD[(s + 1) % 64] === 0;
     const dur = nextRest ? STEP_DUR * 1.8 : STEP_DUR * 0.94;
     playTrumpetNote(leadMidi, time, dur, brassBus);
-  }
-
-  // 1.5) たまに鳴る可愛いリコーダーの合いの手！
-  const rec = RECORDER_ACCENTS[s128];
-  if (rec) {
-    playRecorderNote(rec[0], time, STEP_DUR * rec[1], brassBus);
   }
 
   // 2) ファンキーベース
@@ -533,19 +529,39 @@ function scheduleStadiumStep(stepIdx, time) {
     }
   }
 
-  // 4) 重厚スタジアム・ドラムパターン
+  // 4) 重厚スタジアム・ドラム＋小さいシンバル（スプラッシュ＆タンバリン）！
   ensureDrumNoiseBuffer();
 
+  // 1小節目・5小節目の頭にクラッシュシンバル
   if ((bar === 0 || bar === 4) && beatInBar === 0) {
     playCrashCymbal(time, synthComp);
   }
 
+  // 小さいシンバル①：スプラッシュシンバル（フレーズの合間＆キメで爽快に「シャッ！」）
+  if (
+    (bar === 1 && beatInBar === 6) ||
+    (bar === 3 && beatInBar === 4) ||
+    (bar === 5 && beatInBar === 6) ||
+    (bar === 6 && beatInBar === 4)
+  ) {
+    playSplashCymbal(time, synthComp, 1.0);
+  }
+
+  // 小さいシンバル②：タンバリンのジングル（2・4拍目のアクセント＆後半サビで軽快な裏拍！）
+  if (beatInBar === 2 || beatInBar === 6) {
+    playTambourine(time, synthComp, 1.0);
+  } else if (bar >= 4 && beatInBar % 2 === 1) {
+    playTambourine(time, synthComp, 0.62);
+  }
+
+  // 重厚バスドラム
   if (beatInBar === 0 || beatInBar === 4) {
     playHeavyKick(time, synthComp, 1.0);
   } else if ((bar % 2 === 1 && beatInBar === 3) || (bar % 2 === 0 && beatInBar === 5)) {
     playHeavyKick(time, synthComp, 0.8);
   }
 
+  // 重厚スネア＆タムフィルイン
   if ((bar === 3 || bar === 7) && beatInBar === 6) {
     playHeavySnare(time, synthComp);
     playHeavyTom(time, 142, 80, synthComp);
@@ -562,17 +578,21 @@ function scheduleStadiumStep(stepIdx, time) {
     hh.buffer = drumNoiseBuffer;
     const filt = audioCtx.createBiquadFilter();
     filt.type = 'highpass';
-    filt.frequency.value = 7200;
+    filt.frequency.value = 7400;
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 11000;
     const hg = audioCtx.createGain();
     const isOffbeat = beatInBar % 2 === 1;
     hg.gain.setValueAtTime(0.0001, time);
-    hg.gain.linearRampToValueAtTime(isOffbeat ? 0.048 : 0.026, time + 0.003);
-    hg.gain.exponentialRampToValueAtTime(0.0001, time + (isOffbeat ? 0.06 : 0.032));
+    hg.gain.linearRampToValueAtTime(isOffbeat ? 0.042 : 0.022, time + 0.003);
+    hg.gain.exponentialRampToValueAtTime(0.0001, time + (isOffbeat ? 0.055 : 0.03));
     hh.connect(filt);
-    filt.connect(hg);
+    filt.connect(lp);
+    lp.connect(hg);
     hg.connect(synthComp);
     hh.start(time);
-    hh.stop(time + 0.07);
+    hh.stop(time + 0.065);
   }
 }
 
@@ -627,7 +647,6 @@ function startStadiumSynthBgm() {
   comp.connect(g);
   g.connect(masterBus);
 
-  // トランペット＆リコーダー専用バス（スタジアムに広がる軽い残響）
   const bBus = audioCtx.createGain();
   bBus.gain.value = 1.0;
   bBus.connect(comp);
@@ -657,7 +676,7 @@ function startStadiumSynthBgm() {
     while (synthNextTime < audioCtx.currentTime + 0.16) {
       scheduleStadiumStep(synthStep, synthNextTime);
       synthNextTime += STEP_DUR;
-      synthStep = (synthStep + 1) % 128;
+      synthStep = (synthStep + 1) % 64;
     }
   }, 40);
 }
@@ -748,7 +767,7 @@ export async function startBgmForCourse(course) {
 }
 
 // ==========================================
-// 4. ハッピースタジアム専用：観客の「ワーーッ！」歓声SE（音割れ完全修正）
+// 4. ハッピースタジアム専用：観客の「ワーーッ！」歓声SE
 // ==========================================
 function ensureCrowdBuffer() {
   if (crowdBuffer || !audioCtx) return;
@@ -829,7 +848,6 @@ export function startCrowdSe() {
     src.buffer = crowdBuffer;
     src.loop = true;
 
-    // 共振を抑えて音割れさせない滑らかな歓声フォルマント
     const filtA = audioCtx.createBiquadFilter();
     filtA.type = 'bandpass';
     filtA.frequency.value = 680;
@@ -886,7 +904,6 @@ export function startCrowdSe() {
   } catch (_) {}
 }
 
-// フィルターを急変させず音量カーブだけで滑らかに盛り上げる（ノイズゼロ！）
 export function boostCrowdSe() {
   if (!soundEnabled || !audioCtx || !crowdMasterGain) return;
   try {
@@ -899,7 +916,7 @@ export function boostCrowdSe() {
 }
 
 // ==========================================
-// 5. 効果音シンセ（すべて5msフェードイン＆マスターバス経由でノイズゼロ！）
+// 5. 効果音シンセ（全フェードイン＆マスターバス経由でノイズゼロ）
 // ==========================================
 function playTone(freq, endFreq, duration, type = 'square', vol = 0.12, delay = 0) {
   if (!soundEnabled) return;
