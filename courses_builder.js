@@ -219,7 +219,312 @@ function buildCircuitScenery(worldGroup, getSurfaceType, variant) {
 }
 
 // ==========================================
-// 3. ハッピースタジアム（観客席・特大ジャンプ台・赤リング！）
+// 3. ハッピースタジアム：大型電光掲示板アニメーション（15秒ごとに切替！）
+//    ・0〜15秒：赤と黄色の動くスタジアム画面
+//    ・15〜30秒：文字＆音ゼロ！アイコンと泡の動きで表現する「サイダー広告」
+// ==========================================
+function drawFourPointStar(ctx, x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawLedBorder(ctx, w, h, t, colA, colB) {
+  const step = 12;
+  const phase = Math.floor(t * 6);
+  for (let x = 6; x < w; x += step) {
+    const idx = Math.floor(x / step);
+    ctx.fillStyle = (idx + phase) % 2 === 0 ? colA : colB;
+    ctx.beginPath();
+    ctx.arc(x, 5, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, h - 5, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawStadiumRedYellowScreen(ctx, w, h, t) {
+  // ベース：鮮やかな黄色
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(0, 0, w, h);
+
+  // 斜めに流れるオレンジ＆白の光の帯
+  ctx.save();
+  const offset = (t * 48) % 44;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+  for (let x = -60 + offset; x < w + 60; x += 44) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + 18, 0);
+    ctx.lineTo(x - 10, h);
+    ctx.lineTo(x - 28, h);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // 中央の力強い赤いスタジアム帯（上下にわずかに脈動）
+  const bandH = 34 + Math.sin(t * 5.0) * 3.5;
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(0, (h - bandH) / 2, w, bandH);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, (h - bandH) / 2 - 3, w, 3);
+  ctx.fillRect(0, (h + bandH) / 2, w, 3);
+
+  // 中央帯の中を流れる白黒チェッカー・矢印模様（文字なし！）
+  const chevronOff = (t * 72) % 36;
+  ctx.fillStyle = '#fde047';
+  for (let x = -36 + chevronOff; x < w + 36; x += 36) {
+    ctx.beginPath();
+    ctx.moveTo(x, h / 2 - 10);
+    ctx.lineTo(x + 12, h / 2);
+    ctx.lineTo(x, h / 2 + 10);
+    ctx.lineTo(x + 8, h / 2 + 10);
+    ctx.lineTo(x + 20, h / 2);
+    ctx.lineTo(x + 8, h / 2 - 10);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 四隅にキラキラ星アイコン
+  const s1 = 7 + Math.sin(t * 6) * 2.5;
+  const s2 = 7 + Math.cos(t * 6) * 2.5;
+  drawFourPointStar(ctx, 26, 24, s1, '#ef4444');
+  drawFourPointStar(ctx, w - 26, 24, s2, '#ef4444');
+  drawFourPointStar(ctx, 26, h - 24, s2, '#ef4444');
+  drawFourPointStar(ctx, w - 26, h - 24, s1, '#ef4444');
+
+  drawLedBorder(ctx, w, h, t, '#ffffff', '#ef4444');
+}
+
+function drawCiderAdScreen(ctx, w, h, t) {
+  // 1) 爽快なサイダーブルーのグラデーション背景
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, '#0284c7');
+  grad.addColorStop(0.52, '#38bdf8');
+  grad.addColorStop(1, '#e0f2fe');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // 2) ゆっくり回転する爽やかな白い光線（サンバースト）
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.55);
+  ctx.rotate(t * 0.35);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+  for (let i = 0; i < 10; i++) {
+    ctx.rotate((Math.PI * 2) / 10);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-14, -180);
+    ctx.lineTo(14, -180);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // 3) 画面下から勢いよく昇るシュワシュワ炭酸の泡（28個！）
+  for (let i = 0; i < 28; i++) {
+    const speed = 26 + (i % 5) * 11;
+    const bx = ((i * 37) % (w - 16)) + 8 + Math.sin(t * 3 + i) * 5;
+    const by = h - (((t * speed + i * 29) % (h + 24)) - 12);
+    const br = 2.2 + (i % 4) * 1.4;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 1.4;
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.35)';
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // 泡のツヤ点
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(bx - br * 0.32, by - br * 0.32, Math.max(0.8, br * 0.25), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 4) 左側：リズムに乗って揺れる「サイダー瓶」アイコン（文字なし！）
+  ctx.save();
+  ctx.translate(82, 72 + Math.sin(t * 4.2) * 3.5);
+  ctx.rotate(Math.sin(t * 3.0) * 0.11 - 0.08);
+
+  // 瓶のシルエット（爽やかなエメラルドガラス）
+  ctx.fillStyle = '#ecfeff';
+  ctx.strokeStyle = '#0369a1';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-7, -44);
+  ctx.lineTo(7, -44);
+  ctx.lineTo(8, -26);
+  ctx.quadraticCurveTo(18, -18, 18, -4);
+  ctx.lineTo(18, 36);
+  ctx.quadraticCurveTo(18, 42, 12, 42);
+  ctx.lineTo(-12, 42);
+  ctx.quadraticCurveTo(-18, 42, -18, 36);
+  ctx.lineTo(-18, -4);
+  ctx.quadraticCurveTo(-18, -18, -8, -26);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 瓶の中の青いサイダー液
+  ctx.fillStyle = '#0ea5e9';
+  ctx.beginPath();
+  ctx.moveTo(-15, -6 + Math.sin(t * 6) * 2);
+  ctx.quadraticCurveTo(0, -10 - Math.sin(t * 6) * 2, 15, -6 + Math.sin(t * 6) * 2);
+  ctx.lineTo(15, 36);
+  ctx.quadraticCurveTo(15, 39, 11, 39);
+  ctx.lineTo(-11, 39);
+  ctx.quadraticCurveTo(-15, 39, -15, 36);
+  ctx.closePath();
+  ctx.fill();
+
+  // 瓶のラベル（文字なし！白帯＋水色波＋星マーク）
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(-15, 6, 30, 19);
+  ctx.fillStyle = '#0284c7';
+  ctx.fillRect(-15, 6, 30, 3);
+  ctx.fillRect(-15, 22, 30, 3);
+  drawFourPointStar(ctx, 0, 15.5, 6.2, '#38bdf8');
+
+  // 王冠キャップ（銀＆水色）
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(-8, -48, 16, 6);
+  ctx.fillStyle = '#0284c7';
+  ctx.fillRect(-8, -48, 16, 2.5);
+
+  // 瓶の白い光沢ハイライト
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  ctx.fillRect(-12, -10, 4, 42);
+  ctx.restore();
+
+  // 5) 右側：氷＆レモンの輪切り入り「シュワシュワ・サイダーグラス」アイコン！
+  ctx.save();
+  ctx.translate(174, 76 + Math.cos(t * 4.2) * 3.0);
+  ctx.rotate(Math.cos(t * 3.0) * 0.06 + 0.04);
+
+  // グラスの縁に添えた黄色いレモンの輪切り！
+  ctx.save();
+  ctx.translate(22, -26);
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath();
+  ctx.arc(0, 0, 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fef9c3';
+  ctx.beginPath();
+  ctx.arc(0, 0, 12.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fde047';
+  for (let s = 0; s < 6; s++) {
+    const a0 = (s / 6) * Math.PI * 2 + 0.12;
+    const a1 = ((s + 1) / 6) * Math.PI * 2 - 0.12;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 10.5, a0, a1);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // グラス本体
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.strokeStyle = '#0369a1';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-22, -28);
+  ctx.lineTo(22, -28);
+  ctx.lineTo(17, 36);
+  ctx.lineTo(-17, 36);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // グラス内の冷たいサイダー液
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.moveTo(-19, -15);
+  ctx.lineTo(19, -15);
+  ctx.lineTo(15, 33);
+  ctx.lineTo(-15, 33);
+  ctx.closePath();
+  ctx.fill();
+
+  // ぷかぷか浮く半透明の氷キューブ2個！
+  const iceBob = Math.sin(t * 5) * 2;
+  ctx.save();
+  ctx.translate(-6, -4 + iceBob);
+  ctx.rotate(-0.22);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+  ctx.strokeStyle = '#bae6fd';
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(-7, -7, 14, 14);
+  ctx.strokeRect(-7, -7, 14, 14);
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(7, 8 - iceBob);
+  ctx.rotate(0.28);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+  ctx.strokeStyle = '#bae6fd';
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(-6, -6, 12, 12);
+  ctx.strokeRect(-6, -6, 12, 12);
+  ctx.restore();
+
+  // グラスの上から弾ける水しぶき＆泡しぶき！
+  for (let b = 0; b < 5; b++) {
+    const prog = (t * 2.2 + b * 0.21) % 1;
+    const sx = (b - 2) * 8 * (0.5 + prog);
+    const sy = -24 - prog * 24;
+    const sr = (1 - prog * 0.5) * 4.2;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // 6) キラキラの爽快スパークル星
+  const sp1 = 8 + Math.sin(t * 7) * 3;
+  const sp2 = 7 + Math.cos(t * 7) * 2.5;
+  drawFourPointStar(ctx, 32, 32, sp1, '#ffffff');
+  drawFourPointStar(ctx, 130, 26, sp2, '#fef08a');
+  drawFourPointStar(ctx, 226, 38, sp1, '#ffffff');
+  drawFourPointStar(ctx, 128, 100, sp2, '#ffffff');
+
+  drawLedBorder(ctx, w, h, t, '#ffffff', '#0284c7');
+}
+
+function drawStadiumBillboard(ctx, t) {
+  const w = ctx.canvas.width;
+  const h = ctx.canvas.height;
+  // 15秒ごとに 赤黄色スタジアム画面 ⇔ サイダー広告画面 を交互に切替！
+  const cycle = t % 30;
+  const isCider = cycle >= 15;
+
+  if (isCider) {
+    drawCiderAdScreen(ctx, w, h, t);
+  } else {
+    drawStadiumRedYellowScreen(ctx, w, h, t);
+  }
+
+  // 15秒切替の瞬間（前後0.35秒）に白い光のワイプ演出！
+  const distToEdge = Math.min(Math.abs(cycle - 15), Math.min(cycle, 30 - cycle));
+  if (distToEdge < 0.35) {
+    const alpha = (1 - distToEdge / 0.35) * 0.85;
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+    ctx.fillRect(0, 0, w, h);
+  }
+}
+
+// ==========================================
+// 4. ハッピースタジアム（観客席・動く大型ビジョン・星空・特大ジャンプ台・赤リング！）
 // ==========================================
 function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings) {
   const edge = WORLD_SIZE / 2 - 11; // 149
@@ -230,13 +535,10 @@ function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings) {
   const wallMatB = new THREE.MeshLambertMaterial({ color: '#facc15' });
   let wc = 0;
   for (let d = -edge; d <= edge; d += 10) {
-    const sideSpecs = [
-      [d, 2.1, -edge, 0],
-      [d, 2.1, edge, 0],
-      [-edge, 2.1, d, Math.PI / 2],
-      [edge, 2.1, d, Math.PI / 2],
-    ];
-    for (const [bx, by, bz, ry] of sideSpecs) {
+    for (const [bx, by, bz, ry] of [
+      [d, 2.1, -edge, 0], [d, 2.1, edge, 0],
+      [-edge, 2.1, d, Math.PI / 2], [edge, 2.1, d, Math.PI / 2],
+    ]) {
       const m = new THREE.Mesh(wallGeo, wc % 2 === 0 ? wallMatA : wallMatB);
       m.position.set(bx, by, bz);
       m.rotation.y = ry;
@@ -245,7 +547,7 @@ function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings) {
     }
   }
 
-  // 2) 360度を囲む3段スタジアム観客スタンド！
+  // 2) 360度を囲む3段スタジアム観客スタンド
   const tierMat = new THREE.MeshLambertMaterial({ color: '#334155' });
   const roofBandMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
   const span = WORLD_SIZE + 36;
@@ -265,13 +567,10 @@ function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings) {
     eStand.position.set(dist, h / 2, 0);
     worldGroup.add(nStand, sStand, wStand, eStand);
   }
-  // スタジアム最上段を彩る光るゴールドバンド
   const topDist = edge + 34;
   for (const [x, z, sx, sz] of [
-    [0, -topDist, span, 2],
-    [0, topDist, span, 2],
-    [-topDist, 0, 2, span],
-    [topDist, 0, 2, span],
+    [0, -topDist, span, 2], [0, topDist, span, 2],
+    [-topDist, 0, 2, span], [topDist, 0, 2, span],
   ]) {
     const band = new THREE.Mesh(new THREE.BoxGeometry(sx, 2.2, sz), roofBandMat);
     band.position.set(x, 24, z);
@@ -322,7 +621,7 @@ function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings) {
   );
   worldGroup.add(crowdPoints);
 
-  // 4) ナイター照明塔（4隅）＋大型ビジョン（南北）
+  // 4) ナイター照明塔（4隅）
   const poleGeo = new THREE.CylinderGeometry(1.4, 2.0, 56, 8);
   const poleMat = new THREE.MeshLambertMaterial({ color: '#cbd5e1' });
   const lightBoxGeo = new THREE.BoxGeometry(18, 7, 3);
@@ -339,21 +638,61 @@ function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings) {
     worldGroup.add(tower);
   }
 
-  // 大型電光掲示板（北と南にドーンと設置）
+  // 5) 動く大型電光掲示板（南北2台で軽量1枚のCanvasTextureを共有！）
+  const boardCanvas = document.createElement('canvas');
+  boardCanvas.width = 256;
+  boardCanvas.height = 128;
+  const boardCtx = boardCanvas.getContext('2d');
+  drawStadiumBillboard(boardCtx, 0);
+
+  const boardTex = new THREE.CanvasTexture(boardCanvas);
+  boardTex.colorSpace = THREE.SRGBColorSpace;
   const boardFrameMat = new THREE.MeshLambertMaterial({ color: '#0f172a' });
-  const boardScreenMat = new THREE.MeshBasicMaterial({ color: '#facc15', fog: false });
-  const boardAccentMat = new THREE.MeshBasicMaterial({ color: '#ef4444', fog: false });
-  for (const bz of [-188, 188]) {
+  const boardScreenMat = new THREE.MeshBasicMaterial({ map: boardTex, fog: false });
+
+  for (const [bz, rotY] of [[-188, 0], [188, Math.PI]]) {
     const board = new THREE.Group();
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(72, 24, 4), boardFrameMat);
-    const screen = new THREE.Mesh(new THREE.BoxGeometry(64, 17, 4.5), boardScreenMat);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(64, 4.5, 4.8), boardAccentMat);
-    board.add(frame, screen, stripe);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(76, 28, 4), boardFrameMat);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(68, 22), boardScreenMat);
+    screen.position.z = 2.18;
+    board.add(frame, screen);
     board.position.set(0, 38, bz);
+    board.rotation.y = rotY;
     worldGroup.add(board);
   }
 
-  // 5) 舞い散るカラフル紙吹雪パーティクル
+  // 6) スタジアムの夜空いっぱいに輝く満天の星空（480個・3色！）
+  const starCount = 480;
+  const starPos = new Float32Array(starCount * 3);
+  const starCols = new Float32Array(starCount * 3);
+  const starPalette = [
+    new THREE.Color('#ffffff'),
+    new THREE.Color('#bae6fd'),
+    new THREE.Color('#fef08a'),
+  ];
+  for (let i = 0; i < starCount; i++) {
+    const theta = Math.abs((Math.sin(i * 19.73) * 43758.5453) % 1) * Math.PI * 2;
+    const phi = 0.14 * Math.PI + Math.abs((Math.sin(i * 61.37) * 43758.5453) % 1) * 0.35 * Math.PI;
+    const r = 270 + (i % 5) * 8;
+    starPos[i * 3] = Math.cos(theta) * Math.cos(phi) * r;
+    starPos[i * 3 + 1] = Math.sin(phi) * r + 18;
+    starPos[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * r;
+
+    const sc = starPalette[i % starPalette.length];
+    starCols[i * 3] = sc.r;
+    starCols[i * 3 + 1] = sc.g;
+    starCols[i * 3 + 2] = sc.b;
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  starGeo.setAttribute('color', new THREE.BufferAttribute(starCols, 3));
+  const starPoints = new THREE.Points(
+    starGeo,
+    new THREE.PointsMaterial({ size: 2.8, vertexColors: true, fog: false })
+  );
+  worldGroup.add(starPoints);
+
+  // 7) 舞い散るカラフル紙吹雪パーティクル
   const confCount = 220;
   const confPos = new Float32Array(confCount * 3);
   const confCols = new Float32Array(confCount * 3);
@@ -375,7 +714,7 @@ function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings) {
   );
   worldGroup.add(confettiPoints);
 
-  // 6) 終盤の特大3Dジャンプ台！
+  // 8) 終盤の特大3Dジャンプ台
   const n = trackPoints.length;
   if (course.jumpPadSpecs) {
     for (const spec of course.jumpPadSpecs) {
@@ -385,7 +724,6 @@ function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings) {
       const padAngle = Math.atan2(-(pB.x - pA.x), -(pB.z - pA.z));
 
       const rampGroup = new THREE.Group();
-      // +Z(手前)が低く、-Z(奥)が高くなるスロープ板！
       const slope = new THREE.Mesh(
         new THREE.BoxGeometry(22, 0.8, 14),
         new THREE.MeshLambertMaterial({ color: '#f97316' })
@@ -393,7 +731,6 @@ function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings) {
       slope.rotation.x = 0.26;
       slope.position.set(0, 1.65, 0);
 
-      // 中央の光るブーストストライプ
       const stripe = new THREE.Mesh(
         new THREE.BoxGeometry(8, 0.9, 13.4),
         new THREE.MeshBasicMaterial({ color: '#fef08a' })
@@ -401,7 +738,6 @@ function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings) {
       stripe.rotation.x = 0.26;
       stripe.position.set(0, 1.72, 0);
 
-      // 両脇の赤いガイドポール
       const sideMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
       const sideGeo = new THREE.BoxGeometry(1.1, 3.8, 1.1);
       const lp = new THREE.Mesh(sideGeo, sideMat);
@@ -427,7 +763,7 @@ function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings) {
     }
   }
 
-  // 7) 空中の巨大な赤い光るリング！
+  // 9) 空中の巨大な赤い光るリング
   if (course.ringSpecs) {
     for (const spec of course.ringSpecs) {
       const idx = spec.index % n;
@@ -436,17 +772,14 @@ function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings) {
       const ringAngle = Math.atan2(-(pB.x - pA.x), -(pB.z - pA.z));
 
       const ringGroup = new THREE.Group();
-      // 外側の巨大な赤いリング（穴はZ軸貫通＝コース正面！）
       const outerRing = new THREE.Mesh(
         new THREE.TorusGeometry(spec.radius, 0.95, 12, 34),
         new THREE.MeshBasicMaterial({ color: '#ff1e42' })
       );
-      // 内側で輝くゴールドの炎リング
       const innerRing = new THREE.Mesh(
         new THREE.TorusGeometry(spec.radius - 0.85, 0.42, 10, 28),
         new THREE.MeshBasicMaterial({ color: '#fde047' })
       );
-      // リング周りに8個の赤い炎スパーク飾り
       const flareGeo = new THREE.OctahedronGeometry(0.95, 0);
       const flareMat = new THREE.MeshBasicMaterial({ color: '#fb923c' });
       const flareGroup = new THREE.Group();
@@ -476,14 +809,22 @@ function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, rings) {
     }
   }
 
-  return { crowdPoints, crowdBaseY, crowdPhase, confettiPoints };
+  return {
+    crowdPoints,
+    crowdBaseY,
+    crowdPhase,
+    confettiPoints,
+    starPoints,
+    boardCtx,
+    boardTex,
+    boardRefreshAccum: 0,
+  };
 }
 
 // ==========================================
-// 4. ルビーレイク（雄大な連山を背景にした宝石の湖！）
+// 5. ルビーレイク（雄大な連山を背景にした宝石の湖！）
 // ==========================================
 function buildLakeScenery(worldGroup, getSurfaceType, spinners) {
-  // 1) 外周の険しいルビー岩山壁
   const rockGeo = new THREE.DodecahedronGeometry(5.2, 0);
   const rockMat = new THREE.MeshLambertMaterial({ color: '#4c0519' });
   const edge = WORLD_SIZE / 2 - 11;
@@ -496,7 +837,6 @@ function buildLakeScenery(worldGroup, getSurfaceType, spinners) {
     }
   }
 
-  // 2) 湖上に浮かぶ回転ルビー結晶＆白いヨット＆岩島
   const rubyGeo = new THREE.OctahedronGeometry(3.4, 0);
   const rubyMat = new THREE.MeshBasicMaterial({ color: '#ff2a5f' });
   const rubyCoreMat = new THREE.MeshBasicMaterial({ color: '#fecdd3' });
@@ -518,7 +858,6 @@ function buildLakeScenery(worldGroup, getSurfaceType, spinners) {
       getSurfaceType(wx, wz - 8) === 'grass'
     ) {
       if (i % 3 === 0) {
-        // 宙に浮かんで回るルビーの結晶！
         const gemGroup = new THREE.Group();
         const gem = new THREE.Mesh(rubyGeo, rubyMat);
         gem.scale.set(0.85, 1.45, 0.85);
@@ -529,7 +868,6 @@ function buildLakeScenery(worldGroup, getSurfaceType, spinners) {
         worldGroup.add(gemGroup);
         spinners.push({ mesh: gemGroup, axis: 'y', speed: 1.2 });
       } else if (i % 3 === 1) {
-        // 湖の白いヨット
         const boat = new THREE.Group();
         const hull = new THREE.Mesh(hullGeo, hullMat);
         hull.position.y = 0.5;
@@ -540,7 +878,6 @@ function buildLakeScenery(worldGroup, getSurfaceType, spinners) {
         boat.rotation.y = i * 0.9;
         worldGroup.add(boat);
       } else {
-        // 湖上の小岩島
         const rock = new THREE.Mesh(rockGeo, rockMat);
         rock.position.set(wx, 1.5, wz);
         rock.scale.set(1.2, 0.7, 1.2);
@@ -549,11 +886,9 @@ function buildLakeScenery(worldGroup, getSurfaceType, spinners) {
     }
   }
 
-  // 3) 湖の向こうに360度そびえ立つ雄大な連山（手前＆奥の2重パノラマ！）
   addMountains(worldGroup, '#581c87', 34, true, true);
   addMountains(worldGroup, '#881337', 16, false, false);
 
-  // 4) 夕空に輝く大きな夕日
   const sun = new THREE.Mesh(
     new THREE.SphereGeometry(28, 20, 20),
     new THREE.MeshBasicMaterial({ color: '#fde047', fog: false })
@@ -563,7 +898,7 @@ function buildLakeScenery(worldGroup, getSurfaceType, spinners) {
 }
 
 // ==========================================
-// 5. 既存の森・草原・雪原・吊り橋ビルダー
+// 6. 既存の森・草原・雪原・吊り橋ビルダー
 // ==========================================
 function buildForestScenery(worldGroup, getSurfaceType) {
   const logGeo = new THREE.CylinderGeometry(2.8, 3.2, 7.5, 7);
@@ -972,7 +1307,7 @@ function buildBridgeScenery(worldGroup, course, trackPoints) {
 }
 
 // ==========================================
-// 6. コースを丸ごと構築して返すメイン関数
+// 7. コースを丸ごと構築して返すメイン関数
 // ==========================================
 export function buildCourseRuntime(courseId, renderer) {
   const course = getCourseById(courseId);
@@ -1052,7 +1387,6 @@ export function buildCourseRuntime(courseId, renderer) {
       sp.mesh.rotation[sp.axis] += dt * sp.speed;
     }
 
-    // 降雪アニメーション
     if (snowPoints) {
       const posAttr = snowPoints.geometry.getAttribute('position');
       const arr = posAttr.array;
@@ -1064,7 +1398,7 @@ export function buildCourseRuntime(courseId, renderer) {
       posAttr.needsUpdate = true;
     }
 
-    // ハッピースタジアム：観客のピョコピョコ応援＆紙吹雪
+    // ハッピースタジアム：観客応援・紙吹雪・星空回転・動く大型電光掲示板（20fps軽量更新！）
     if (stadiumFx) {
       const cPos = stadiumFx.crowdPoints.geometry.getAttribute('position');
       const cArr = cPos.array;
@@ -1082,9 +1416,19 @@ export function buildCourseRuntime(courseId, renderer) {
         if (fArr[i + 1] < 4) fArr[i + 1] = 56;
       }
       fPos.needsUpdate = true;
+
+      if (stadiumFx.starPoints) {
+        stadiumFx.starPoints.rotation.y += dt * 0.006;
+      }
+
+      stadiumFx.boardRefreshAccum += dt;
+      if (stadiumFx.boardRefreshAccum >= 0.05) {
+        stadiumFx.boardRefreshAccum = 0;
+        drawStadiumBillboard(stadiumFx.boardCtx, sceneryClock);
+        stadiumFx.boardTex.needsUpdate = true;
+      }
     }
 
-    // 赤い光るリングの炎回転＆通過時の拡大パルス演出
     for (const ring of rings) {
       if (ring.cooldown > 0) ring.cooldown = Math.max(0, ring.cooldown - dt);
       if (ring.flareGroup) ring.flareGroup.rotation.z += dt * 2.8;
@@ -1097,7 +1441,6 @@ export function buildCourseRuntime(courseId, renderer) {
       }
     }
 
-    // 衝突した雪だるまのボヨヨン揺れ
     for (const obs of obstacles) {
       if (obs.hitTimer > 0) {
         obs.hitTimer = Math.max(0, obs.hitTimer - dt);
@@ -1153,7 +1496,6 @@ export function buildCourseRuntime(courseId, renderer) {
       ctx.fill();
     }
 
-    // 赤いリング位置をミニマップにも表示！
     if (course.ringSpecs) {
       ctx.fillStyle = '#ff1e42';
       for (const spec of course.ringSpecs) {
