@@ -6,8 +6,11 @@ import {
   preloadBgm,
   stopBgm,
   startBgmForCourse,
+  startCrowdSe,
+  boostCrowdSe,
+  stopCrowdSe,
   sfx,
-} from './audio.js?v=3';
+} from './audio.js?v=4';
 import {
   WORLD_SIZE,
   TEX_SIZE,
@@ -18,11 +21,11 @@ import {
   worldToCanvas,
   canvasToWorld,
   disposeObject3D,
-} from './courses_data.js?v=3';
-import { buildCourseRuntime } from './courses_builder.js?v=3';
+} from './courses_data.js?v=4';
+import { buildCourseRuntime } from './courses_builder.js?v=4';
 
 // ==========================================
-// 1. 基本定数 & 記録保存（Ver 0.2の記録を引き継ぎ）
+// 1. 基本定数 & 記録保存（既存カップの記録を引き継ぎ）
 // ==========================================
 const TOTAL_LAPS = 3;
 const KART_RADIUS = 1.65;
@@ -99,7 +102,7 @@ const nextCourseBtn = document.getElementById('nextCourseBtn');
 const retryBtn = document.getElementById('retryBtn');
 const backToMenuBtn = document.getElementById('backToMenuBtn');
 
-// BGMファイルの事前読み込み開始
+// 外部BGMの先読み
 preloadBgm(bgmStatusEl);
 
 // ==========================================
@@ -118,7 +121,7 @@ const camera = new THREE.PerspectiveCamera(
   62,
   (window.innerWidth || 1) / (window.innerHeight || 1),
   0.5,
-  480
+  500
 );
 
 const hemiLight = new THREE.HemisphereLight('#ffffff', '#4a9e42', 1.15);
@@ -127,7 +130,6 @@ const dirLight = new THREE.DirectionalLight('#fffbe0', 1.2);
 dirLight.position.set(80, 140, 60);
 scene.add(dirLight);
 
-// カート3Dモデル
 const kartRoot = new THREE.Group();
 const kartVisual = new THREE.Group();
 kartRoot.add(kartVisual);
@@ -202,10 +204,10 @@ kartRoot.add(shadowMesh);
 scene.add(kartRoot);
 
 // ==========================================
-// 4. パーティクル管理（火花・ダート・雪しぶき）
+// 4. パーティクル管理（火花・雪・水しぶき・赤リング花火）
 // ==========================================
 const particles = [];
-const partGeo = new THREE.BoxGeometry(0.38, 0.38, 0.38);
+const partGeo = new THREE.BoxGeometry(0.42, 0.42, 0.42);
 
 function spawnParticle(x, y, z, color, vx, vy, vz, life = 0.35) {
   const mat = new THREE.MeshBasicMaterial({ color });
@@ -337,7 +339,7 @@ let countdownTimers = [];
 let bannerTimer = null;
 
 const session = {
-  mode: 'cup',       // 'cup' | 'free'
+  mode: 'cup',
   cupId: CUPS[0].id,
   cupCourseIdx: 0,
   cupTimes: [],
@@ -359,6 +361,8 @@ const kart = {
   boostTimer: 0,
   visualSlide: 0,
   bumpCooldown: 0,
+  bigAir: false,
+  jumpPadCooldown: 0,
   falling: false,
   fallTimer: 0,
   respawnGrace: 0,
@@ -427,6 +431,8 @@ function resetKartToStart() {
   kart.boostTimer = 0;
   kart.visualSlide = 0;
   kart.bumpCooldown = 0;
+  kart.bigAir = false;
+  kart.jumpPadCooldown = 0;
   kart.falling = false;
   kart.fallTimer = 0;
   kart.respawnGrace = 0;
@@ -457,6 +463,8 @@ function startRace(courseId) {
   initAudio();
   clearCountdown();
   resetInputs();
+  stopBgm(0.12);
+  stopCrowdSe(0.12);
 
   overlay.classList.add('hidden');
   menuView.classList.add('hidden');
@@ -465,7 +473,16 @@ function startRace(courseId) {
   loadCourse(courseId);
   gamePhase = 'countdown';
 
-  startBgmForCourse(currentRuntime.course);
+  const course = currentRuntime.course;
+
+  // ハッピースタジアムのみ：コース開始と同時に観客の「ワーーッ！」歓声SEを開始！
+  if (course.hasCrowdSe) {
+    startCrowdSe();
+  }
+  // くらやみつりばしはイントロがあるためカウントダウンから開始
+  if (course.bgmId === 'kurayami') {
+    startBgmForCourse(course);
+  }
 
   showBanner('3', 850);
   sfx.count();
@@ -475,14 +492,18 @@ function startRace(courseId) {
     gamePhase = 'racing';
     showBanner('GO!!', 900);
     sfx.go();
+    // ハッピースタジアムはGO!!の瞬間に専用BGM開始＆歓声が一気に盛り上がる！
+    if (course.bgmId === 'happy_stadium') {
+      startBgmForCourse(course);
+      boostCrowdSe();
+    }
   }, 2850));
 }
 
 // ==========================================
-// 7. メニュー＆リザルト画面（全ボタン効果音つき！）
+// 7. メニュー＆リザルト画面（全ボタン効果音つき）
 // ==========================================
 function renderMenu() {
-  // カップ一覧（第1リーフカップ・第2レインカップ）
   cupList.innerHTML = '';
   for (const cup of CUPS) {
     const bestCup = records.cups[cup.id];
@@ -521,7 +542,6 @@ function renderMenu() {
     cupList.appendChild(div);
   }
 
-  // コース個別選択（カップごとにグループ見出し付きで6コース表示）
   courseList.innerHTML = '';
   for (const cup of CUPS) {
     const header = document.createElement('div');
@@ -557,6 +577,7 @@ function openMenu() {
   clearCountdown();
   resetInputs();
   stopBgm(0.3);
+  stopCrowdSe(0.25);
   centerBanner.textContent = '';
   gamePhase = 'menu';
 
@@ -647,7 +668,6 @@ function showFinishResult() {
   overlay.classList.remove('hidden');
 }
 
-// メニュー＆リザルトボタンにすべて効果音を設定！
 tabCup.addEventListener('click', () => {
   sfx.uiSelect();
   tabCup.classList.add('active');
@@ -697,7 +717,7 @@ retryBtn.addEventListener('click', () => {
 });
 
 // ==========================================
-// 8. 落下復帰・障害物当たり判定・ラップ進行
+// 8. 落下復帰・障害物衝突・特大ジャンプ＆赤リング判定
 // ==========================================
 function triggerFallOut() {
   kart.falling = true;
@@ -709,6 +729,7 @@ function triggerFallOut() {
   kart.driftDir = 0;
   kart.driftCharge = 0;
   kart.boostTimer = 0;
+  kart.bigAir = false;
   shadowMesh.visible = false;
   sfx.fall();
   showBanner('コースアウト！', 850);
@@ -728,6 +749,7 @@ function respawnOnBridge() {
   kart.speed = 10;
   kart.knockVx = 0;
   kart.knockVz = 0;
+  kart.bigAir = false;
   kart.falling = false;
   kart.fallTimer = 0;
   kart.respawnGrace = 0.45;
@@ -737,7 +759,6 @@ function respawnOnBridge() {
   sfx.respawn();
 }
 
-// 雪だるまなど障害物との当たり判定＆雪しぶき演出
 function resolveObstacleCollisions() {
   const obsList = currentRuntime.obstacles;
   if (!obsList || obsList.length === 0) return;
@@ -755,18 +776,15 @@ function resolveObstacleCollisions() {
       const nx = dx / dist;
       const nz = dz / dist;
 
-      // 確実に外側へ押し出して挟まり防止
       kart.x = Math.max(-limit, Math.min(limit, obs.x + nx * (minDist + 0.16)));
       kart.z = Math.max(-limit, Math.min(limit, obs.z + nz * (minDist + 0.16)));
 
-      // 弾かれノックバック＆減速
       kart.knockVx = nx * 19;
       kart.knockVz = nz * 19;
       kart.speed = Math.min(kart.speed * 0.35, 14);
       kart.driftDir = 0;
       kart.driftCharge = 0;
 
-      // 雪だるまをボヨヨン揺らす！
       obs.hitTimer = 0.6;
 
       if (kart.bumpCooldown <= 0) {
@@ -789,6 +807,107 @@ function resolveObstacleCollisions() {
   }
 }
 
+// ハッピースタジアム：特大ジャンプ台発射判定
+function checkJumpPads() {
+  const pads = currentRuntime.jumpPads;
+  if (!pads || pads.length === 0) return;
+  if (kart.jumpPadCooldown > 0 || kart.y > 1.5) return;
+
+  for (const pad of pads) {
+    const fx = -Math.sin(pad.angle);
+    const fz = -Math.cos(pad.angle);
+    const rx = Math.cos(pad.angle);
+    const rz = -Math.sin(pad.angle);
+    const dx = kart.x - pad.x;
+    const dz = kart.z - pad.z;
+    const along = dx * fx + dz * fz;
+    const side = dx * rx + dz * rz;
+
+    if (Math.abs(side) <= pad.halfWidth && Math.abs(along) <= pad.halfLen) {
+      // 順方向に乗った場合のみ特大ジャンプ発射！
+      let angDiff = pad.angle - kart.angle;
+      while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+      while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+
+      if (Math.cos(angDiff) > 0.2 && kart.speed > 10) {
+        kart.y = 2.0;
+        kart.vy = pad.launchVy;
+        kart.speed = Math.max(kart.speed, pad.boostSpeed);
+        kart.boostTimer = Math.max(kart.boostTimer, pad.boostDuration);
+        kart.driftDir = 0;
+        kart.driftCharge = 0;
+        kart.bigAir = true;
+        kart.jumpPadCooldown = 1.25;
+        // 赤いリングを狙いやすくする優しいガイド補正
+        kart.angle += angDiff * 0.55;
+
+        sfx.bigJump();
+        for (let i = 0; i < 10; i++) {
+          spawnParticle(
+            kart.x + (Math.random() - 0.5) * 3.0,
+            1.6,
+            kart.z + (Math.random() - 0.5) * 3.0,
+            i % 2 === 0 ? '#fde047' : '#ef4444',
+            (Math.random() - 0.5) * 10,
+            5 + Math.random() * 6,
+            (Math.random() - 0.5) * 10,
+            0.4
+          );
+        }
+        return;
+      }
+    }
+  }
+}
+
+// ハッピースタジアム：空中の赤い光るリングくぐり判定！
+function checkRedRings() {
+  const rings = currentRuntime.rings;
+  if (!rings || rings.length === 0) return;
+
+  for (const ring of rings) {
+    if (ring.cooldown > 0) continue;
+
+    const fx = -Math.sin(ring.angle);
+    const fz = -Math.cos(ring.angle);
+    const rx = Math.cos(ring.angle);
+    const rz = -Math.sin(ring.angle);
+
+    const dx = kart.x - ring.x;
+    const dz = kart.z - ring.z;
+    const along = dx * fx + dz * fz;
+    const side = dx * rx + dz * rz;
+    const dy = (kart.y + 1.2) - ring.y;
+
+    if (Math.abs(along) < 6.5 && Math.hypot(side, dy) < ring.radius + 2.4) {
+      ring.cooldown = 1.8;
+      ring.pulseTimer = 0.55;
+
+      // 爽快感MAX演出：超ターボ＋大歓声ブースト＋花火20粒＋GREAT JUMP!!
+      kart.boostTimer = Math.max(kart.boostTimer, 1.85);
+      kart.speed = Math.max(kart.speed, 78);
+      sfx.ringPass();
+      boostCrowdSe();
+      showBanner('GREAT JUMP!!', 1100);
+
+      const fireworkCols = ['#ff1e42', '#fde047', '#fb923c', '#ffffff'];
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2;
+        spawnParticle(
+          ring.x + Math.cos(a) * rx * ring.radius * 0.7,
+          ring.y + Math.sin(a) * ring.radius * 0.7,
+          ring.z + Math.cos(a) * rz * ring.radius * 0.7,
+          fireworkCols[i % fireworkCols.length],
+          (Math.random() - 0.5) * 24,
+          (Math.random() - 0.2) * 18,
+          (Math.random() - 0.5) * 24,
+          0.65
+        );
+      }
+    }
+  }
+}
+
 function updateLapProgress(nearestIdx) {
   const totalPts = currentRuntime.trackPoints.length;
   const section = Math.floor((nearestIdx / totalPts) * 4);
@@ -801,7 +920,9 @@ function updateLapProgress(nearestIdx) {
     if (currentLap > TOTAL_LAPS) {
       gamePhase = 'finish';
       resetInputs();
+      // コース終了時にBGMもハッピースタジアムの観客歓声SEもピタッと停止！
       stopBgm(0.6);
+      stopCrowdSe(0.5);
       sfx.finish();
       showBanner('FINISH!!', 1400);
       countdownTimers.push(setTimeout(() => {
@@ -839,7 +960,6 @@ function drawMinimap() {
 function update(dt) {
   if (!currentRuntime) return;
 
-  // 風車回転・降雪・雪だるまの揺れアニメーションを更新
   currentRuntime.updateScenery(dt);
 
   let steerInput = touchSteer;
@@ -855,6 +975,7 @@ function update(dt) {
     timeText.textContent = formatTime(raceTime);
 
     if (kart.respawnGrace > 0) kart.respawnGrace -= dt;
+    if (kart.jumpPadCooldown > 0) kart.jumpPadCooldown -= dt;
 
     if (kart.falling) {
       kart.fallTimer += dt;
@@ -873,17 +994,20 @@ function update(dt) {
       const surface = currentRuntime.getSurfaceType(kart.x, kart.z);
       const nearest = currentRuntime.findNearestTrackPoint(kart.x, kart.z);
 
-      if (surface === 'road' || surface === 'boost') {
+      if ((surface === 'road' || surface === 'boost') && kart.y < 1.0) {
         kart.lastSafeIdx = nearest.index;
       }
 
       if (surface === 'abyss' && kart.y <= 0.15 && kart.respawnGrace <= 0) {
         triggerFallOut();
       } else {
-        if (surface === 'boost' && kart.boostTimer < 0.8) {
+        if (surface === 'boost' && kart.y < 1.0 && kart.boostTimer < 0.8) {
           kart.boostTimer = 1.15;
           sfx.boost();
         }
+
+        // 特大ジャンプ台チェック
+        checkJumpPads();
 
         // ジャンプ & ドリフト開始
         if (driftJustPressed && kart.y === 0) {
@@ -898,13 +1022,15 @@ function update(dt) {
 
         // ドリフト継続・ミニターボ発動
         if (kart.driftDir !== 0) {
-          if (!isDriftHeld || kart.speed < 16) {
-            if (kart.driftCharge > 1.55) {
-              kart.boostTimer = Math.max(kart.boostTimer, 1.05);
-              sfx.boost();
-            } else if (kart.driftCharge > 0.7) {
-              kart.boostTimer = Math.max(kart.boostTimer, 0.55);
-              sfx.boost();
+          if (!isDriftHeld || kart.speed < 16 || kart.bigAir) {
+            if (!kart.bigAir) {
+              if (kart.driftCharge > 1.55) {
+                kart.boostTimer = Math.max(kart.boostTimer, 1.05);
+                sfx.boost();
+              } else if (kart.driftCharge > 0.7) {
+                kart.boostTimer = Math.max(kart.boostTimer, 0.55);
+                sfx.boost();
+              }
             }
             kart.driftDir = 0;
             kart.driftCharge = 0;
@@ -919,10 +1045,10 @@ function update(dt) {
         // スピード計算
         let maxSpeed = 52;
         let accel = 34;
-        if (surface === 'grass' && kart.boostTimer <= 0) {
+        if (surface === 'grass' && kart.y < 0.5 && kart.boostTimer <= 0) {
           maxSpeed = 24;
           accel = 18;
-        } else if (surface === 'curb') {
+        } else if (surface === 'curb' && kart.y < 0.5) {
           maxSpeed = 48;
         }
         if (kart.boostTimer > 0) {
@@ -931,30 +1057,31 @@ function update(dt) {
           accel = 95;
         }
 
-        if (isBack) {
+        if (isBack && !kart.bigAir) {
           kart.speed -= 52 * dt;
           if (kart.speed < -16) kart.speed = -16;
-        } else if (isGas) {
+        } else if (isGas || kart.bigAir) {
           if (kart.speed < maxSpeed) {
             kart.speed = Math.min(maxSpeed, kart.speed + accel * dt);
           } else {
-            kart.speed = Math.max(maxSpeed, kart.speed - 38 * dt);
+            kart.speed = Math.max(maxSpeed, kart.speed - (kart.bigAir ? 8 : 38) * dt);
           }
         } else {
           kart.speed *= Math.pow(0.25, dt);
         }
 
-        // ハンドル回転
+        // ハンドル回転（大ジャンプ中は少しだけ緩やかに微調整可能）
         const speedFactor = Math.min(1, Math.abs(kart.speed) / 14);
         const dirSign = kart.speed >= 0 ? 1 : -1;
         if (kart.driftDir !== 0) {
           const turnRate = (kart.driftDir * 1.45 - steerInput * 1.05) * speedFactor;
           kart.angle += turnRate * dt;
         } else {
-          kart.angle -= steerInput * 2.15 * speedFactor * dirSign * dt;
+          const airScale = kart.bigAir ? 0.35 : 1.0;
+          kart.angle -= steerInput * 2.15 * speedFactor * dirSign * airScale * dt;
         }
 
-        // 移動＋雪だるま弾かれノックバック減衰
+        // 移動＋弾かれノックバック
         const fx = -Math.sin(kart.angle);
         const fz = -Math.cos(kart.angle);
         const nextX = kart.x + (fx * kart.speed + kart.knockVx) * dt;
@@ -981,20 +1108,38 @@ function update(dt) {
           kart.z = nextZ;
         }
 
-        // 雪だるま障害物との当たり判定チェック！
+        // 雪だるま障害物衝突
         resolveObstacleCollisions();
 
-        // ジャンプ重力
+        // ジャンプ重力＆着地処理
         if (kart.y > 0 || kart.vy > 0) {
           kart.y += kart.vy * dt;
           kart.vy -= 42 * dt;
           if (kart.y <= 0) {
             kart.y = 0;
             kart.vy = 0;
+            if (kart.bigAir) {
+              kart.bigAir = false;
+              for (let k = 0; k < 6; k++) {
+                spawnParticle(
+                  kart.x + (Math.random() - 0.5) * 2.4,
+                  0.4,
+                  kart.z + (Math.random() - 0.5) * 2.4,
+                  '#fef08a',
+                  (Math.random() - 0.5) * 8,
+                  3 + Math.random() * 3,
+                  (Math.random() - 0.5) * 8,
+                  0.32
+                );
+              }
+            }
           }
         }
 
-        // パーティクル演出（テーマごとに色分け！）
+        // 空中の赤い光るリングくぐり判定！
+        checkRedRings();
+
+        // パーティクル演出
         if (kart.y === 0) {
           if (kart.driftDir !== 0 && kart.driftCharge > 0.25) {
             const sparkColor = kart.driftCharge > 1.55 ? '#ff6d00' : (kart.driftCharge > 0.7 ? '#38bdf8' : '#ffffff');
@@ -1008,21 +1153,23 @@ function update(dt) {
               (Math.random() - 0.5) * 6,
               0.24
             );
-          } else if (surface === 'grass' && Math.abs(kart.speed) > 10 && Math.random() < 0.5) {
+          } else if (surface === 'grass' && Math.abs(kart.speed) > 10 && Math.random() < 0.55) {
             const theme = currentRuntime.course.theme;
             let dustColor = '#a3e635';
             if (theme === 'snow') dustColor = '#ffffff';
+            else if (theme === 'lake') dustColor = Math.random() < 0.5 ? '#fecdd3' : '#ffffff';
+            else if (theme === 'stadium') dustColor = '#fbbf24';
             else if (theme === 'forest') dustColor = '#86efac';
             else if (theme === 'meadow') dustColor = '#bef264';
             spawnParticle(
               kart.x - fx * 1.3 + (Math.random() - 0.5) * 1.2,
-              0.3,
+              0.4,
               kart.z - fz * 1.3 + (Math.random() - 0.5) * 1.2,
               dustColor,
-              (Math.random() - 0.5) * 3,
-              2.5,
-              (Math.random() - 0.5) * 3,
-              0.3
+              (Math.random() - 0.5) * 4,
+              theme === 'lake' ? 4.2 : 2.5,
+              (Math.random() - 0.5) * 4,
+              0.32
             );
           } else if (kart.boostTimer > 0) {
             spawnParticle(
@@ -1036,6 +1183,18 @@ function update(dt) {
               0.2
             );
           }
+        } else if (kart.bigAir && Math.random() < 0.65) {
+          // 大ジャンプ中の空中スピードトレイル！
+          spawnParticle(
+            kart.x - fx * 1.8,
+            kart.y + 0.6,
+            kart.z - fz * 1.8,
+            Math.random() < 0.5 ? '#fde047' : '#ff1e42',
+            (Math.random() - 0.5) * 2,
+            0.5,
+            (Math.random() - 0.5) * 2,
+            0.28
+          );
         }
 
         updateLapProgress(nearest.index);
@@ -1060,10 +1219,11 @@ function update(dt) {
   if (!kart.falling) {
     const targetSlide = kart.driftDir !== 0 ? kart.driftDir * 0.38 : -steerInput * 0.08;
     kart.visualSlide += (targetSlide - kart.visualSlide) * Math.min(1, dt * 10);
-    kartVisual.rotation.x = 0;
+    // 大ジャンプ中は機首が上下にカッコよく傾く！
+    kartVisual.rotation.x = kart.bigAir ? Math.max(-0.32, Math.min(0.42, kart.vy * 0.018)) : 0;
     kartVisual.rotation.y = kart.visualSlide;
     kartVisual.rotation.z = steerInput * 0.09;
-    shadowMesh.scale.setScalar(Math.max(0.55, 1 - Math.max(0, kart.y) * 0.12));
+    shadowMesh.scale.setScalar(Math.max(0.38, 1 - Math.max(0, kart.y) * 0.06));
   }
 
   for (const fw of frontWheels) {
@@ -1087,7 +1247,7 @@ function update(dt) {
     }
   }
 
-  // カメラ追従
+  // カメラ追従（大ジャンプ中も赤いリングが映えるダイナミック追従！）
   if (gamePhase === 'menu') {
     camera.position.set(
       kart.x + Math.sin(camState.angle) * 18,
@@ -1101,12 +1261,13 @@ function update(dt) {
     while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
     camState.angle += angleDiff * Math.min(1, dt * 6.5);
 
-    const camDist = 11.5;
-    const camHeight = 5.4;
-    const lookY = kart.falling ? Math.max(-10, kart.y) : 1.8;
+    const camDist = kart.bigAir ? 13.0 : 11.5;
+    const camHeight = 5.4 + Math.max(0, kart.y) * (kart.bigAir ? 0.65 : 0.25);
+    const lookY = kart.falling ? Math.max(-10, kart.y) : (1.8 + Math.max(0, kart.y) * 0.55);
+
     camera.position.set(
       kart.x + Math.sin(camState.angle) * camDist,
-      camHeight + Math.max(0, kart.y) * 0.25,
+      camHeight,
       kart.z + Math.cos(camState.angle) * camDist
     );
     camera.lookAt(
@@ -1115,7 +1276,7 @@ function update(dt) {
       kart.z - Math.cos(camState.angle) * 14
     );
 
-    const targetFov = kart.boostTimer > 0 ? 74 : 62 + (Math.abs(kart.speed) / 52) * 5;
+    const targetFov = kart.bigAir ? 78 : (kart.boostTimer > 0 ? 74 : 62 + (Math.abs(kart.speed) / 52) * 5);
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
     camera.updateProjectionMatrix();
   }
