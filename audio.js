@@ -1,6 +1,6 @@
 // ==========================================
 // サウンド・シームレスBGM・スタジアム観客歓声モジュール
-// （トランペット＆重厚ドラム＆スプラッシュシンバル＆タンバリン版）
+// （OfflineAudioContext事前焼き上げ方式：長時間でも音割れ・ノイズ完全ゼロ版）
 // ==========================================
 
 const BGM_CANDIDATES = [
@@ -19,28 +19,19 @@ let masterLimiter = null;
 let masterOutGain = null;
 let soundEnabled = true;
 
-// 外部ファイルBGM管理
+// BGM（くらやみつりばし / ハッピースタジアム共通の超軽量1本再生！）
 let bgmRawBytes = null;
-let bgmDecodedBuffer = null;
+let kurayamiBuffer = null;
+let stadiumBuffer = null;
+let stadiumRenderPromise = null;
 let bgmSource = null;
 let bgmGain = null;
 let bgmToken = 0;
 
-// 内蔵シンセBGM（ハッピースタジアム専用）管理
-let synthTimer = null;
-let synthBgmGain = null;
-let synthComp = null;
-let brassBus = null;
-let brassDelay = null;
-let synthStep = 0;
-let synthNextTime = 0;
-let drumNoiseBuffer = null;
-
-// スタジアム観客歓声SE（「ワーーッ！」）管理
-let crowdBuffer = null;
+// スタジアム観客歓声SE（事前焼き上げ済み超軽量1本再生！）
+let crowdBakedBuffer = null;
+let crowdRenderPromise = null;
 let crowdSource = null;
-let crowdLfo1 = null;
-let crowdLfo2 = null;
 let crowdMasterGain = null;
 let crowdToken = 0;
 
@@ -48,7 +39,6 @@ function midiToFreq(m) {
   return 440 * Math.pow(2, (m - 69) / 12);
 }
 
-// 全音声の出口にリミッターを配置して音割れ（クリッピング）を物理的にゼロ化
 export function initAudio() {
   if (!audioCtx) {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -57,15 +47,16 @@ export function initAudio() {
       masterBus = audioCtx.createGain();
       masterBus.gain.value = 1.0;
 
+      // ポンピング歪みを起こさない透明な安全リミッター
       masterLimiter = audioCtx.createDynamicsCompressor();
-      masterLimiter.threshold.value = -4.0;
-      masterLimiter.knee.value = 6.0;
-      masterLimiter.ratio.value = 18.0;
-      masterLimiter.attack.value = 0.001;
-      masterLimiter.release.value = 0.09;
+      masterLimiter.threshold.value = -2.0;
+      masterLimiter.knee.value = 8.0;
+      masterLimiter.ratio.value = 6.0;
+      masterLimiter.attack.value = 0.003;
+      masterLimiter.release.value = 0.12;
 
       masterOutGain = audioCtx.createGain();
-      masterOutGain.gain.value = 0.82;
+      masterOutGain.gain.value = 0.85;
 
       masterBus.connect(masterLimiter);
       masterLimiter.connect(masterOutGain);
@@ -91,11 +82,6 @@ export function setSoundEnabled(flag) {
     bgmGain.gain.cancelScheduledValues(now);
     bgmGain.gain.setValueAtTime(Math.max(0.0001, bgmGain.gain.value), now);
     bgmGain.gain.linearRampToValueAtTime(soundEnabled ? 0.52 : 0.0001, now + 0.08);
-  }
-  if (synthBgmGain) {
-    synthBgmGain.gain.cancelScheduledValues(now);
-    synthBgmGain.gain.setValueAtTime(Math.max(0.0001, synthBgmGain.gain.value), now);
-    synthBgmGain.gain.linearRampToValueAtTime(soundEnabled ? 0.52 : 0.0001, now + 0.08);
   }
   if (crowdMasterGain) {
     crowdMasterGain.gain.cancelScheduledValues(now);
@@ -123,7 +109,7 @@ export async function preloadBgm(statusEl) {
       if (res.ok) {
         bgmRawBytes = await res.arrayBuffer();
         if (statusEl) {
-          statusEl.textContent = `🎵 BGM準備OK（つりばし: ${url.replace('./', '')} / スタジアム: トランペット＆シンバル版）`;
+          statusEl.textContent = `🎵 BGM準備OK（つりばし: ${url.replace('./', '')} / スタジアム: 高音質軽量版）`;
           statusEl.style.color = '#15803d';
         }
         return;
@@ -131,27 +117,29 @@ export async function preloadBgm(statusEl) {
     } catch (_) {}
   }
   if (statusEl) {
-    statusEl.textContent = '🎵 ハッピースタジアムBGM内蔵OK（トランペット＆シンバル版）';
+    statusEl.textContent = '🎵 ハッピースタジアムBGM内蔵OK（高音質・音割れ対策版）';
     statusEl.style.color = '#0369a1';
   }
 }
 
 // ==========================================
-// 2. ハッピースタジアム専用BGM（トランペット＆重厚ドラム＆小さいシンバル）
+// 2. ハッピースタジアム専用BGMの事前焼き上げ（OfflineAudioContext）
+//    ※譜面・トランペット・重厚ドラム・小さいシンバルをそのまま1枚の綺麗な波形に変換！
 // ==========================================
 const STADIUM_BPM = 144;
-const STEP_DUR = 60 / STADIUM_BPM / 2; // 8分音符（約0.208秒）
+const STEP_DUR = 60 / STADIUM_BPM / 2; // 8分音符
+const LOOP_STEPS = 64;                 // 8小節
+const LOOP_DUR = STEP_DUR * LOOP_STEPS;
 
-// 元の譜面＆曲調を完全維持（64ステップ＝8小節）
 const STADIUM_LEAD = [
-  72, 0, 76, 79, 0, 76, 72, 74,   // Bar 1 (C)
-  77, 0, 76, 74, 72, 0, 69, 0,    // Bar 2 (F)
-  74, 0, 71, 74, 79, 0, 77, 74,   // Bar 3 (G)
-  76, 0, 72, 0, 79, 0, 79, 0,     // Bar 4 (C -> G!)
-  81, 0, 79, 77, 0, 76, 74, 72,   // Bar 5 (F)
-  79, 0, 77, 74, 0, 71, 74, 79,   // Bar 6 (G)
-  76, 79, 83, 0, 81, 79, 76, 72,  // Bar 7 (Em -> Am)
-  74, 0, 76, 77, 79, 0, 74, 71,   // Bar 8 (Dm7 -> G7)
+  72, 0, 76, 79, 0, 76, 72, 74,
+  77, 0, 76, 74, 72, 0, 69, 0,
+  74, 0, 71, 74, 79, 0, 77, 74,
+  76, 0, 72, 0, 79, 0, 79, 0,
+  81, 0, 79, 77, 0, 76, 74, 72,
+  79, 0, 77, 74, 0, 71, 74, 79,
+  76, 79, 83, 0, 81, 79, 76, 72,
+  74, 0, 76, 77, 79, 0, 74, 71,
 ];
 
 const STADIUM_BASS = [
@@ -166,33 +154,24 @@ const STADIUM_BASS = [
 ];
 
 const STADIUM_CHORDS = [
-  [60, 64, 67], // C
-  [65, 69, 72], // F
-  [62, 67, 71], // G
-  [60, 64, 67], // C
-  [65, 69, 72], // F
-  [62, 67, 71], // G
-  [64, 67, 71], // Em
-  [62, 67, 71], // G
+  [60, 64, 67], [65, 69, 72], [62, 67, 71], [60, 64, 67],
+  [65, 69, 72], [62, 67, 71], [64, 67, 71], [62, 67, 71],
 ];
 
-function ensureDrumNoiseBuffer() {
-  if (!audioCtx || drumNoiseBuffer) return;
-  const len = Math.floor(audioCtx.sampleRate * 0.55);
-  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+function createNoiseBufFor(ctx, sec = 0.55) {
+  const len = Math.floor(ctx.sampleRate * sec);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < len; i++) {
     data[i] = Math.random() * 2 - 1;
   }
-  drumNoiseBuffer = buf;
+  return buf;
 }
 
-// 🎺 クリーン＆華やかなトランペット（クリックゼロ・適正ゲイン）
-function playTrumpetNote(midi, time, duration, targetBus) {
+function scheduleTrumpetOffline(ctx, midi, time, duration, target) {
   const freq = midiToFreq(midi);
-
-  const osc1 = audioCtx.createOscillator();
-  const osc2 = audioCtx.createOscillator();
+  const osc1 = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
   osc1.type = 'sawtooth';
   osc2.type = 'sawtooth';
 
@@ -202,50 +181,50 @@ function playTrumpetNote(midi, time, duration, targetBus) {
   osc2.frequency.exponentialRampToValueAtTime(freq, time + 0.024);
   osc2.detune.setValueAtTime(6.5, time);
 
-  const preMix = audioCtx.createGain();
+  const preMix = ctx.createGain();
   preMix.gain.value = 0.5;
   osc1.connect(preMix);
   osc2.connect(preMix);
 
   if (duration > STEP_DUR * 1.3) {
-    const vibLfo = audioCtx.createOscillator();
-    const vibGain = audioCtx.createGain();
-    vibLfo.type = 'sine';
-    vibLfo.frequency.value = 5.5;
-    vibGain.gain.setValueAtTime(0.001, time);
-    vibGain.gain.linearRampToValueAtTime(0.001, time + 0.12);
-    vibGain.gain.linearRampToValueAtTime(7.5, time + 0.28);
-    vibLfo.connect(vibGain);
-    vibGain.connect(osc1.detune);
-    vibGain.connect(osc2.detune);
-    vibLfo.start(time);
-    vibLfo.stop(time + duration + 0.05);
+    const vib = ctx.createOscillator();
+    const vg = ctx.createGain();
+    vib.type = 'sine';
+    vib.frequency.value = 5.5;
+    vg.gain.setValueAtTime(0.001, time);
+    vg.gain.linearRampToValueAtTime(0.001, time + 0.12);
+    vg.gain.linearRampToValueAtTime(7.5, time + 0.28);
+    vib.connect(vg);
+    vg.connect(osc1.detune);
+    vg.connect(osc2.detune);
+    vib.start(time);
+    vib.stop(time + duration + 0.05);
   }
 
-  const lp = audioCtx.createBiquadFilter();
+  const lp = ctx.createBiquadFilter();
   lp.type = 'lowpass';
   lp.Q.value = 1.1;
   lp.frequency.setValueAtTime(640, time);
   lp.frequency.exponentialRampToValueAtTime(3400, time + 0.045);
   lp.frequency.exponentialRampToValueAtTime(2200, time + Math.max(0.09, duration * 0.8));
 
-  const bell = audioCtx.createBiquadFilter();
+  const bell = ctx.createBiquadFilter();
   bell.type = 'peaking';
   bell.frequency.value = 1420;
   bell.Q.value = 1.6;
   bell.gain.value = 4.5;
 
-  const amp = audioCtx.createGain();
+  const amp = ctx.createGain();
   const sustainEnd = Math.max(time + 0.05, time + duration - 0.045);
   amp.gain.setValueAtTime(0.0001, time);
-  amp.gain.linearRampToValueAtTime(0.14, time + 0.028);
-  amp.gain.linearRampToValueAtTime(0.115, sustainEnd);
+  amp.gain.linearRampToValueAtTime(0.16, time + 0.028);
+  amp.gain.linearRampToValueAtTime(0.13, sustainEnd);
   amp.gain.exponentialRampToValueAtTime(0.0001, time + duration + 0.03);
 
   preMix.connect(lp);
   lp.connect(bell);
   bell.connect(amp);
-  amp.connect(targetBus);
+  amp.connect(target);
 
   osc1.start(time);
   osc2.start(time);
@@ -253,41 +232,40 @@ function playTrumpetNote(midi, time, duration, targetBus) {
   osc2.stop(time + duration + 0.045);
 }
 
-// 🥁 歪みノイズゼロ＆ズッシリ重厚な3層バスドラム
-function playHeavyKick(time, targetBus, accent = 1.0) {
-  const sub = audioCtx.createOscillator();
-  const subG = audioCtx.createGain();
+function scheduleHeavyKickOffline(ctx, time, target, accent = 1.0) {
+  const sub = ctx.createOscillator();
+  const subG = ctx.createGain();
   sub.type = 'sine';
   sub.frequency.setValueAtTime(145, time);
   sub.frequency.exponentialRampToValueAtTime(48, time + 0.055);
   sub.frequency.exponentialRampToValueAtTime(38, time + 0.24);
   subG.gain.setValueAtTime(0.0001, time);
-  subG.gain.linearRampToValueAtTime(0.36 * accent, time + 0.004);
+  subG.gain.linearRampToValueAtTime(0.38 * accent, time + 0.004);
   subG.gain.exponentialRampToValueAtTime(0.0001, time + 0.26);
   sub.connect(subG);
-  subG.connect(targetBus);
+  subG.connect(target);
   sub.start(time);
   sub.stop(time + 0.28);
 
-  const weight = audioCtx.createOscillator();
-  const weightLp = audioCtx.createBiquadFilter();
-  const weightG = audioCtx.createGain();
+  const weight = ctx.createOscillator();
+  const weightLp = ctx.createBiquadFilter();
+  const weightG = ctx.createGain();
   weight.type = 'triangle';
   weight.frequency.setValueAtTime(115, time);
   weight.frequency.exponentialRampToValueAtTime(62, time + 0.14);
   weightLp.type = 'lowpass';
   weightLp.frequency.value = 240;
   weightG.gain.setValueAtTime(0.0001, time);
-  weightG.gain.linearRampToValueAtTime(0.22 * accent, time + 0.005);
+  weightG.gain.linearRampToValueAtTime(0.24 * accent, time + 0.005);
   weightG.gain.exponentialRampToValueAtTime(0.0001, time + 0.18);
   weight.connect(weightLp);
   weightLp.connect(weightG);
-  weightG.connect(targetBus);
+  weightG.connect(target);
   weight.start(time);
   weight.stop(time + 0.2);
 
-  const punch = audioCtx.createOscillator();
-  const punchG = audioCtx.createGain();
+  const punch = ctx.createOscillator();
+  const punchG = ctx.createGain();
   punch.type = 'triangle';
   punch.frequency.setValueAtTime(280, time);
   punch.frequency.exponentialRampToValueAtTime(90, time + 0.025);
@@ -295,52 +273,46 @@ function playHeavyKick(time, targetBus, accent = 1.0) {
   punchG.gain.linearRampToValueAtTime(0.14 * accent, time + 0.003);
   punchG.gain.exponentialRampToValueAtTime(0.0001, time + 0.032);
   punch.connect(punchG);
-  punchG.connect(targetBus);
+  punchG.connect(target);
   punch.start(time);
   punch.stop(time + 0.038);
 }
 
-// 🥁 クリーンで重厚なスタジアム・スネアドラム
-function playHeavySnare(time, targetBus) {
-  const tone = audioCtx.createOscillator();
-  const toneG = audioCtx.createGain();
+function scheduleHeavySnareOffline(ctx, noiseBuf, time, target) {
+  const tone = ctx.createOscillator();
+  const toneG = ctx.createGain();
   tone.type = 'triangle';
   tone.frequency.setValueAtTime(215, time);
   tone.frequency.exponentialRampToValueAtTime(120, time + 0.095);
   toneG.gain.setValueAtTime(0.0001, time);
-  toneG.gain.linearRampToValueAtTime(0.19, time + 0.004);
+  toneG.gain.linearRampToValueAtTime(0.20, time + 0.004);
   toneG.gain.exponentialRampToValueAtTime(0.0001, time + 0.12);
   tone.connect(toneG);
-  toneG.connect(targetBus);
+  toneG.connect(target);
   tone.start(time);
   tone.stop(time + 0.13);
 
-  if (drumNoiseBuffer) {
-    const noise = audioCtx.createBufferSource();
-    noise.buffer = drumNoiseBuffer;
-    const filt = audioCtx.createBiquadFilter();
-    filt.type = 'bandpass';
-    filt.frequency.value = 1550;
-    filt.Q.value = 0.7;
-
-    const nG = audioCtx.createGain();
-    nG.gain.setValueAtTime(0.0001, time);
-    nG.gain.linearRampToValueAtTime(0.17, time + 0.004);
-    nG.gain.exponentialRampToValueAtTime(0.0001, time + 0.17);
-
-    noise.connect(filt);
-    filt.connect(nG);
-    nG.connect(targetBus);
-    noise.start(time);
-    noise.stop(time + 0.19);
-  }
+  const noise = ctx.createBufferSource();
+  noise.buffer = noiseBuf;
+  const filt = ctx.createBiquadFilter();
+  filt.type = 'bandpass';
+  filt.frequency.value = 1550;
+  filt.Q.value = 0.7;
+  const nG = ctx.createGain();
+  nG.gain.setValueAtTime(0.0001, time);
+  nG.gain.linearRampToValueAtTime(0.18, time + 0.004);
+  nG.gain.exponentialRampToValueAtTime(0.0001, time + 0.17);
+  noise.connect(filt);
+  filt.connect(nG);
+  nG.connect(target);
+  noise.start(time);
+  noise.stop(time + 0.19);
 }
 
-// 🥁 クリーンな重厚フロアタム
-function playHeavyTom(time, startFreq, endFreq, targetBus) {
-  const osc = audioCtx.createOscillator();
-  const lp = audioCtx.createBiquadFilter();
-  const g = audioCtx.createGain();
+function scheduleHeavyTomOffline(ctx, time, startFreq, endFreq, target) {
+  const osc = ctx.createOscillator();
+  const lp = ctx.createBiquadFilter();
+  const g = ctx.createGain();
   osc.type = 'triangle';
   osc.frequency.setValueAtTime(startFreq, time);
   osc.frequency.exponentialRampToValueAtTime(endFreq, time + 0.17);
@@ -351,56 +323,51 @@ function playHeavyTom(time, startFreq, endFreq, targetBus) {
   g.gain.exponentialRampToValueAtTime(0.0001, time + 0.21);
   osc.connect(lp);
   lp.connect(g);
-  g.connect(targetBus);
+  g.connect(target);
   osc.start(time);
   osc.stop(time + 0.23);
 }
 
-// ✨ 節目のクラッシュシンバル
-function playCrashCymbal(time, targetBus) {
-  if (!drumNoiseBuffer) return;
-  const src = audioCtx.createBufferSource();
-  src.buffer = drumNoiseBuffer;
-  const hp = audioCtx.createBiquadFilter();
+function scheduleCrashOffline(ctx, noiseBuf, time, target) {
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf;
+  const hp = ctx.createBiquadFilter();
   hp.type = 'highpass';
   hp.frequency.value = 4800;
-  const lp = audioCtx.createBiquadFilter();
+  const lp = ctx.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.value = 10200;
-  const g = audioCtx.createGain();
+  const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, time);
-  g.gain.linearRampToValueAtTime(0.075, time + 0.008);
+  g.gain.linearRampToValueAtTime(0.08, time + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, time + 0.44);
   src.connect(hp);
   hp.connect(lp);
   lp.connect(g);
-  g.connect(targetBus);
+  g.connect(target);
   src.start(time);
   src.stop(time + 0.47);
 }
 
-// ✨ 小さいシンバル①：スプラッシュシンバル（澄んだ金属倍音＋歯切れ良い「シャッ！」）
-function playSplashCymbal(time, targetBus, accent = 1.0) {
-  const mix = audioCtx.createGain();
-  const hp = audioCtx.createBiquadFilter();
+// 小さいシンバル①：スプラッシュシンバル
+function scheduleSplashOffline(ctx, noiseBuf, time, target, accent = 1.0) {
+  const mix = ctx.createGain();
+  const hp = ctx.createBiquadFilter();
   hp.type = 'highpass';
   hp.frequency.value = 3400;
-  const lp = audioCtx.createBiquadFilter();
+  const lp = ctx.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.value = 10500;
-
-  const amp = audioCtx.createGain();
+  const amp = ctx.createGain();
   amp.gain.setValueAtTime(0.0001, time);
-  amp.gain.linearRampToValueAtTime(0.055 * accent, time + 0.004);
+  amp.gain.linearRampToValueAtTime(0.06 * accent, time + 0.004);
   amp.gain.exponentialRampToValueAtTime(0.0001, time + 0.24);
 
-  // 非整数倍音の金属共鳴で「小さいシンバル」特有の澄んだ響きを作る
-  const metalFreqs = [3120, 4180, 5430, 6790];
-  for (const f of metalFreqs) {
-    const osc = audioCtx.createOscillator();
+  for (const f of [3120, 4180, 5430, 6790]) {
+    const osc = ctx.createOscillator();
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(f, time);
-    const og = audioCtx.createGain();
+    const og = ctx.createGain();
     og.gain.value = 0.22;
     osc.connect(og);
     og.connect(mix);
@@ -408,47 +375,42 @@ function playSplashCymbal(time, targetBus, accent = 1.0) {
     osc.stop(time + 0.26);
   }
 
-  // 金属のキラキラした息吹（クリーンな帯域制限ノイズ）
-  if (drumNoiseBuffer) {
-    const nSrc = audioCtx.createBufferSource();
-    nSrc.buffer = drumNoiseBuffer;
-    const bp = audioCtx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 6200;
-    bp.Q.value = 1.4;
-    const ng = audioCtx.createGain();
-    ng.gain.value = 0.65;
-    nSrc.connect(bp);
-    bp.connect(ng);
-    ng.connect(mix);
-    nSrc.start(time);
-    nSrc.stop(time + 0.26);
-  }
+  const nSrc = ctx.createBufferSource();
+  nSrc.buffer = noiseBuf;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 6200;
+  bp.Q.value = 1.4;
+  const ng = ctx.createGain();
+  ng.gain.value = 0.65;
+  nSrc.connect(bp);
+  bp.connect(ng);
+  ng.connect(mix);
+  nSrc.start(time);
+  nSrc.stop(time + 0.26);
 
   mix.connect(hp);
   hp.connect(lp);
   lp.connect(amp);
-  amp.connect(targetBus);
+  amp.connect(target);
 }
 
-// 🔔 小さいシンバル②：タンバリンのジングル（明るく刻む「チッ・シャッ！」）
-function playTambourine(time, targetBus, accent = 1.0) {
-  const mix = audioCtx.createGain();
-  const lp = audioCtx.createBiquadFilter();
+// 小さいシンバル②：タンバリンのジングル
+function scheduleTambourineOffline(ctx, noiseBuf, time, target, accent = 1.0) {
+  const mix = ctx.createGain();
+  const lp = ctx.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.value = 10800;
-
-  const amp = audioCtx.createGain();
+  const amp = ctx.createGain();
   amp.gain.setValueAtTime(0.0001, time);
-  amp.gain.linearRampToValueAtTime(0.042 * accent, time + 0.003);
+  amp.gain.linearRampToValueAtTime(0.045 * accent, time + 0.003);
   amp.gain.exponentialRampToValueAtTime(0.0001, time + 0.085);
 
-  // 小さな金属板（ジングル）の澄んだ高音成分
   for (const f of [5280, 6910, 8420]) {
-    const osc = audioCtx.createOscillator();
+    const osc = ctx.createOscillator();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(f, time);
-    const og = audioCtx.createGain();
+    const og = ctx.createGain();
     og.gain.value = 0.24;
     osc.connect(og);
     og.connect(mix);
@@ -456,238 +418,215 @@ function playTambourine(time, targetBus, accent = 1.0) {
     osc.stop(time + 0.095);
   }
 
-  if (drumNoiseBuffer) {
-    const nSrc = audioCtx.createBufferSource();
-    nSrc.buffer = drumNoiseBuffer;
-    const bp = audioCtx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 7800;
-    bp.Q.value = 2.0;
-    const ng = audioCtx.createGain();
-    ng.gain.value = 0.55;
-    nSrc.connect(bp);
-    bp.connect(ng);
-    ng.connect(mix);
-    nSrc.start(time);
-    nSrc.stop(time + 0.095);
-  }
+  const nSrc = ctx.createBufferSource();
+  nSrc.buffer = noiseBuf;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 7800;
+  bp.Q.value = 2.0;
+  const ng = ctx.createGain();
+  ng.gain.value = 0.55;
+  nSrc.connect(bp);
+  bp.connect(ng);
+  ng.connect(mix);
+  nSrc.start(time);
+  nSrc.stop(time + 0.095);
 
   mix.connect(lp);
   lp.connect(amp);
-  amp.connect(targetBus);
+  amp.connect(target);
 }
 
-function scheduleStadiumStep(stepIdx, time) {
-  if (!audioCtx || !synthComp || !brassBus) return;
-  const s = stepIdx % 64;
-  const bar = Math.floor(s / 8);
-  const beatInBar = s % 8;
+// 8小節を事前焼き上げ＋残響ラップアラウンド＋数学的ノーマライズ（音割れ0%保証！）
+async function ensureStadiumBgmBuffer() {
+  if (stadiumBuffer) return stadiumBuffer;
+  if (stadiumRenderPromise) return stadiumRenderPromise;
 
-  // 1) 主旋律：トランペット
-  const leadMidi = STADIUM_LEAD[s];
-  if (leadMidi > 0) {
-    const nextRest = STADIUM_LEAD[(s + 1) % 64] === 0;
-    const dur = nextRest ? STEP_DUR * 1.8 : STEP_DUR * 0.94;
-    playTrumpetNote(leadMidi, time, dur, brassBus);
-  }
+  stadiumRenderPromise = (async () => {
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OAC || !audioCtx) return null;
 
-  // 2) ファンキーベース
-  const bassMidi = STADIUM_BASS[s];
-  if (bassMidi > 0) {
-    const osc = audioCtx.createOscillator();
-    const lp = audioCtx.createBiquadFilter();
-    const g = audioCtx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(midiToFreq(bassMidi), time);
-    lp.type = 'lowpass';
-    lp.frequency.value = 380;
-    g.gain.setValueAtTime(0.0001, time);
-    g.gain.linearRampToValueAtTime(0.19, time + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + STEP_DUR * 0.94);
-    osc.connect(lp);
-    lp.connect(g);
-    g.connect(synthComp);
-    osc.start(time);
-    osc.stop(time + STEP_DUR);
-  }
+    const sr = 44100;
+    const tailDur = 1.1;
+    const totalSamples = Math.ceil((LOOP_DUR + tailDur) * sr);
+    const offCtx = new OAC(1, totalSamples, sr);
 
-  // 3) 裏拍コードスタブ
-  if (beatInBar % 2 === 1) {
-    const chord = STADIUM_CHORDS[bar];
-    for (const m of chord) {
-      const osc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(midiToFreq(m), time);
-      g.gain.setValueAtTime(0.0001, time);
-      g.gain.linearRampToValueAtTime(0.032, time + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.11);
-      osc.connect(g);
-      g.connect(synthComp);
-      osc.start(time);
-      osc.stop(time + 0.12);
+    const comp = offCtx.createDynamicsCompressor();
+    comp.threshold.value = -12;
+    comp.knee.value = 10;
+    comp.ratio.value = 3.2;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.12;
+    comp.connect(offCtx.destination);
+
+    // トランペット専用バス（スタジアム残響）
+    const bBus = offCtx.createGain();
+    bBus.gain.value = 1.0;
+    bBus.connect(comp);
+    const del = offCtx.createDelay(0.25);
+    del.delayTime.value = 0.085;
+    const delG = offCtx.createGain();
+    delG.gain.value = 0.16;
+    bBus.connect(del);
+    del.connect(delG);
+    delG.connect(comp);
+
+    const noiseBuf = createNoiseBufFor(offCtx, 0.55);
+
+    for (let s = 0; s < LOOP_STEPS; s++) {
+      const time = s * STEP_DUR;
+      const bar = Math.floor(s / 8);
+      const beatInBar = s % 8;
+
+      // 1) 主旋律：トランペット
+      const leadMidi = STADIUM_LEAD[s];
+      if (leadMidi > 0) {
+        const nextRest = STADIUM_LEAD[(s + 1) % 64] === 0;
+        const dur = nextRest ? STEP_DUR * 1.8 : STEP_DUR * 0.94;
+        scheduleTrumpetOffline(offCtx, leadMidi, time, dur, bBus);
+      }
+
+      // 2) ファンキーベース
+      const bassMidi = STADIUM_BASS[s];
+      if (bassMidi > 0) {
+        const osc = offCtx.createOscillator();
+        const lp = offCtx.createBiquadFilter();
+        const g = offCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(midiToFreq(bassMidi), time);
+        lp.type = 'lowpass';
+        lp.frequency.value = 380;
+        g.gain.setValueAtTime(0.0001, time);
+        g.gain.linearRampToValueAtTime(0.20, time + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + STEP_DUR * 0.94);
+        osc.connect(lp);
+        lp.connect(g);
+        g.connect(comp);
+        osc.start(time);
+        osc.stop(time + STEP_DUR);
+      }
+
+      // 3) 裏拍コードスタブ
+      if (beatInBar % 2 === 1) {
+        for (const m of STADIUM_CHORDS[bar]) {
+          const osc = offCtx.createOscillator();
+          const g = offCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(midiToFreq(m), time);
+          g.gain.setValueAtTime(0.0001, time);
+          g.gain.linearRampToValueAtTime(0.032, time + 0.006);
+          g.gain.exponentialRampToValueAtTime(0.0001, time + 0.11);
+          osc.connect(g);
+          g.connect(comp);
+          osc.start(time);
+          osc.stop(time + 0.12);
+        }
+      }
+
+      // 4) 重厚ドラム＋小さいシンバル（スプラッシュ＆タンバリン）
+      if ((bar === 0 || bar === 4) && beatInBar === 0) {
+        scheduleCrashOffline(offCtx, noiseBuf, time, comp);
+      }
+      if (
+        (bar === 1 && beatInBar === 6) ||
+        (bar === 3 && beatInBar === 4) ||
+        (bar === 5 && beatInBar === 6) ||
+        (bar === 6 && beatInBar === 4)
+      ) {
+        scheduleSplashOffline(offCtx, noiseBuf, time, comp, 1.0);
+      }
+      if (beatInBar === 2 || beatInBar === 6) {
+        scheduleTambourineOffline(offCtx, noiseBuf, time, comp, 1.0);
+      } else if (bar >= 4 && beatInBar % 2 === 1) {
+        scheduleTambourineOffline(offCtx, noiseBuf, time, comp, 0.62);
+      }
+
+      if (beatInBar === 0 || beatInBar === 4) {
+        scheduleHeavyKickOffline(offCtx, time, comp, 1.0);
+      } else if ((bar % 2 === 1 && beatInBar === 3) || (bar % 2 === 0 && beatInBar === 5)) {
+        scheduleHeavyKickOffline(offCtx, time, comp, 0.8);
+      }
+
+      if ((bar === 3 || bar === 7) && beatInBar === 6) {
+        scheduleHeavySnareOffline(offCtx, noiseBuf, time, comp);
+        scheduleHeavyTomOffline(offCtx, time, 142, 80, comp);
+      } else if ((bar === 3 || bar === 7) && beatInBar === 7) {
+        scheduleHeavyTomOffline(offCtx, time, 110, 60, comp);
+        scheduleHeavyKickOffline(offCtx, time, comp, 0.72);
+      } else if (beatInBar === 2 || beatInBar === 6) {
+        scheduleHeavySnareOffline(offCtx, noiseBuf, time, comp);
+      }
+
+      // タイトなハイハット
+      const hh = offCtx.createBufferSource();
+      hh.buffer = noiseBuf;
+      const filt = offCtx.createBiquadFilter();
+      filt.type = 'highpass';
+      filt.frequency.value = 7400;
+      const lp = offCtx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 11000;
+      const hg = offCtx.createGain();
+      const isOffbeat = beatInBar % 2 === 1;
+      hg.gain.setValueAtTime(0.0001, time);
+      hg.gain.linearRampToValueAtTime(isOffbeat ? 0.044 : 0.024, time + 0.003);
+      hg.gain.exponentialRampToValueAtTime(0.0001, time + (isOffbeat ? 0.055 : 0.03));
+      hh.connect(filt);
+      filt.connect(lp);
+      lp.connect(hg);
+      hg.connect(comp);
+      hh.start(time);
+      hh.stop(time + 0.065);
     }
-  }
 
-  // 4) 重厚スタジアム・ドラム＋小さいシンバル（スプラッシュ＆タンバリン）！
-  ensureDrumNoiseBuffer();
+    const rendered = await offCtx.startRendering();
+    const srcData = rendered.getChannelData(0);
 
-  // 1小節目・5小節目の頭にクラッシュシンバル
-  if ((bar === 0 || bar === 4) && beatInBar === 0) {
-    playCrashCymbal(time, synthComp);
-  }
+    // ちょうど8小節分に切り出し、末尾の残響テールを先頭へ溶け込ませて完全シームレス化！
+    const loopSamples = Math.round(LOOP_DUR * sr);
+    const finalBuf = audioCtx.createBuffer(1, loopSamples, sr);
+    const out = finalBuf.getChannelData(0);
 
-  // 小さいシンバル①：スプラッシュシンバル（フレーズの合間＆キメで爽快に「シャッ！」）
-  if (
-    (bar === 1 && beatInBar === 6) ||
-    (bar === 3 && beatInBar === 4) ||
-    (bar === 5 && beatInBar === 6) ||
-    (bar === 6 && beatInBar === 4)
-  ) {
-    playSplashCymbal(time, synthComp, 1.0);
-  }
-
-  // 小さいシンバル②：タンバリンのジングル（2・4拍目のアクセント＆後半サビで軽快な裏拍！）
-  if (beatInBar === 2 || beatInBar === 6) {
-    playTambourine(time, synthComp, 1.0);
-  } else if (bar >= 4 && beatInBar % 2 === 1) {
-    playTambourine(time, synthComp, 0.62);
-  }
-
-  // 重厚バスドラム
-  if (beatInBar === 0 || beatInBar === 4) {
-    playHeavyKick(time, synthComp, 1.0);
-  } else if ((bar % 2 === 1 && beatInBar === 3) || (bar % 2 === 0 && beatInBar === 5)) {
-    playHeavyKick(time, synthComp, 0.8);
-  }
-
-  // 重厚スネア＆タムフィルイン
-  if ((bar === 3 || bar === 7) && beatInBar === 6) {
-    playHeavySnare(time, synthComp);
-    playHeavyTom(time, 142, 80, synthComp);
-  } else if ((bar === 3 || bar === 7) && beatInBar === 7) {
-    playHeavyTom(time, 110, 60, synthComp);
-    playHeavyKick(time, synthComp, 0.72);
-  } else if (beatInBar === 2 || beatInBar === 6) {
-    playHeavySnare(time, synthComp);
-  }
-
-  // タイトなハイハット
-  if (drumNoiseBuffer) {
-    const hh = audioCtx.createBufferSource();
-    hh.buffer = drumNoiseBuffer;
-    const filt = audioCtx.createBiquadFilter();
-    filt.type = 'highpass';
-    filt.frequency.value = 7400;
-    const lp = audioCtx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 11000;
-    const hg = audioCtx.createGain();
-    const isOffbeat = beatInBar % 2 === 1;
-    hg.gain.setValueAtTime(0.0001, time);
-    hg.gain.linearRampToValueAtTime(isOffbeat ? 0.042 : 0.022, time + 0.003);
-    hg.gain.exponentialRampToValueAtTime(0.0001, time + (isOffbeat ? 0.055 : 0.03));
-    hh.connect(filt);
-    filt.connect(lp);
-    lp.connect(hg);
-    hg.connect(synthComp);
-    hh.start(time);
-    hh.stop(time + 0.065);
-  }
-}
-
-function stopSynthBgm(fadeSec = 0.25) {
-  if (synthTimer) {
-    clearInterval(synthTimer);
-    synthTimer = null;
-  }
-  const g = synthBgmGain;
-  const comp = synthComp;
-  const bBus = brassBus;
-  const bDel = brassDelay;
-  synthBgmGain = null;
-  synthComp = null;
-  brassBus = null;
-  brassDelay = null;
-
-  if (g && audioCtx) {
-    try {
-      const now = audioCtx.currentTime;
-      g.gain.cancelScheduledValues(now);
-      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
-      g.gain.linearRampToValueAtTime(0.0001, now + Math.max(0.05, fadeSec));
-      setTimeout(() => {
-        try { if (bDel) bDel.disconnect(); } catch (_) {}
-        try { if (bBus) bBus.disconnect(); } catch (_) {}
-        try { if (comp) comp.disconnect(); } catch (_) {}
-        try { g.disconnect(); } catch (_) {}
-      }, Math.ceil(fadeSec * 1000) + 60);
-    } catch (_) {}
-  }
-}
-
-function startStadiumSynthBgm() {
-  stopSynthBgm(0.08);
-  initAudio();
-  if (!audioCtx || !masterBus) return;
-
-  ensureDrumNoiseBuffer();
-
-  const g = audioCtx.createGain();
-  const now = audioCtx.currentTime;
-  g.gain.setValueAtTime(0.0001, now);
-  g.gain.linearRampToValueAtTime(soundEnabled ? 0.52 : 0.0001, now + 0.22);
-
-  const comp = audioCtx.createDynamicsCompressor();
-  comp.threshold.value = -12;
-  comp.knee.value = 10;
-  comp.ratio.value = 3.5;
-  comp.attack.value = 0.004;
-  comp.release.value = 0.12;
-  comp.connect(g);
-  g.connect(masterBus);
-
-  const bBus = audioCtx.createGain();
-  bBus.gain.value = 1.0;
-  bBus.connect(comp);
-
-  const del = audioCtx.createDelay(0.25);
-  del.delayTime.value = 0.085;
-  const delGain = audioCtx.createGain();
-  delGain.gain.value = 0.16;
-  bBus.connect(del);
-  del.connect(delGain);
-  delGain.connect(comp);
-
-  synthBgmGain = g;
-  synthComp = comp;
-  brassBus = bBus;
-  brassDelay = del;
-
-  synthStep = 0;
-  synthNextTime = now + 0.06;
-
-  synthTimer = setInterval(() => {
-    if (!audioCtx || !synthBgmGain) return;
-    if (audioCtx.state !== 'running') return;
-    if (synthNextTime < audioCtx.currentTime - 0.35) {
-      synthNextTime = audioCtx.currentTime + 0.05;
+    let mean = 0;
+    for (let i = 0; i < loopSamples; i++) {
+      let val = srcData[i];
+      if (loopSamples + i < srcData.length) {
+        val += srcData[loopSamples + i];
+      }
+      out[i] = val;
+      mean += val;
     }
-    while (synthNextTime < audioCtx.currentTime + 0.16) {
-      scheduleStadiumStep(synthStep, synthNextTime);
-      synthNextTime += STEP_DUR;
-      synthStep = (synthStep + 1) % 64;
+    mean /= loopSamples;
+
+    // DCオフセット除去＆全サンプルの最大振幅を安全な 0.78 へ厳密ノーマライズ！
+    let maxPeak = 0;
+    for (let i = 0; i < loopSamples; i++) {
+      out[i] -= mean;
+      const a = Math.abs(out[i]);
+      if (a > maxPeak) maxPeak = a;
     }
-  }, 40);
+    const normScale = maxPeak > 0.0001 ? 0.78 / maxPeak : 1.0;
+    for (let i = 0; i < loopSamples; i++) {
+      out[i] *= normScale;
+    }
+
+    stadiumBuffer = finalBuf;
+    return stadiumBuffer;
+  })();
+
+  try {
+    return await stadiumRenderPromise;
+  } catch (_) {
+    stadiumRenderPromise = null;
+    return null;
+  }
 }
 
 // ==========================================
-// 3. BGM統合コントロール（つりばし & スタジアム）
+// 3. BGM統合コントロール（つりばし & スタジアム どちらも超軽量1本ループ！）
 // ==========================================
 export function stopBgm(fadeSec = 0.25) {
   bgmToken++;
-  stopSynthBgm(fadeSec);
-
   const src = bgmSource;
   const gain = bgmGain;
   bgmSource = null;
@@ -716,46 +655,54 @@ export async function startBgmForCourse(course) {
   stopBgm(0.15);
   if (!course || !course.bgmId) return;
 
-  if (course.bgmId === 'happy_stadium') {
-    startStadiumSynthBgm();
-    return;
-  }
-
-  if (course.bgmId !== 'kurayami') return;
-
   const myToken = ++bgmToken;
   initAudio();
   if (!audioCtx || !masterBus) return;
 
-  if (!bgmDecodedBuffer && !bgmRawBytes) {
-    await preloadBgm(null);
-  }
-  if (myToken !== bgmToken) return;
-  if (!bgmDecodedBuffer && !bgmRawBytes) return;
-
   try {
-    if (!bgmDecodedBuffer) {
-      bgmDecodedBuffer = await audioCtx.decodeAudioData(bgmRawBytes.slice(0));
-    }
-    if (myToken !== bgmToken) return;
+    let playBuffer = null;
+    let loopStart = 0;
+    let loopEnd = 0;
 
+    if (course.bgmId === 'happy_stadium') {
+      playBuffer = await ensureStadiumBgmBuffer();
+      if (myToken !== bgmToken || !playBuffer) return;
+      loopStart = 0;
+      loopEnd = playBuffer.duration;
+    } else if (course.bgmId === 'kurayami') {
+      if (!kurayamiBuffer && !bgmRawBytes) {
+        await preloadBgm(null);
+      }
+      if (myToken !== bgmToken) return;
+      if (!kurayamiBuffer && !bgmRawBytes) return;
+      if (!kurayamiBuffer) {
+        kurayamiBuffer = await audioCtx.decodeAudioData(bgmRawBytes.slice(0));
+      }
+      if (myToken !== bgmToken) return;
+      playBuffer = kurayamiBuffer;
+      if (playBuffer.duration > 55) {
+        loopStart = BGM_LOOP_START;
+        loopEnd = Math.min(BGM_LOOP_END, playBuffer.duration - 0.04);
+      } else {
+        loopStart = 0;
+        loopEnd = playBuffer.duration;
+      }
+    } else {
+      return;
+    }
+
+    // たった1個の AudioBufferSourceNode で超軽量ループ再生！
     const src = audioCtx.createBufferSource();
     const gain = audioCtx.createGain();
-    src.buffer = bgmDecodedBuffer;
+    src.buffer = playBuffer;
     src.loop = true;
-
-    if (bgmDecodedBuffer.duration > 55) {
-      src.loopStart = BGM_LOOP_START;
-      src.loopEnd = Math.min(BGM_LOOP_END, bgmDecodedBuffer.duration - 0.04);
-    } else {
-      src.loopStart = 0;
-      src.loopEnd = bgmDecodedBuffer.duration;
-    }
+    src.loopStart = loopStart;
+    src.loopEnd = loopEnd;
 
     const now = audioCtx.currentTime;
     const targetVol = soundEnabled ? 0.52 : 0.0001;
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(targetVol, now + 0.35);
+    gain.gain.linearRampToValueAtTime(targetVol, now + 0.25);
 
     src.connect(gain);
     gain.connect(masterBus);
@@ -767,48 +714,131 @@ export async function startBgmForCourse(course) {
 }
 
 // ==========================================
-// 4. ハッピースタジアム専用：観客の「ワーーッ！」歓声SE
+// 4. ハッピースタジアム専用：観客の「ワーーッ！」歓声SE（こちらも事前焼き上げで超軽量！）
 // ==========================================
-function ensureCrowdBuffer() {
-  if (crowdBuffer || !audioCtx) return;
-  const sr = audioCtx.sampleRate;
-  const sec = 4.0;
-  const len = Math.floor(sr * sec);
-  const buf = audioCtx.createBuffer(1, len, sr);
-  const out = buf.getChannelData(0);
+async function ensureCrowdBakedBuffer() {
+  if (crowdBakedBuffer) return crowdBakedBuffer;
+  if (crowdRenderPromise) return crowdRenderPromise;
 
-  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-  for (let i = 0; i < len; i++) {
-    const white = Math.random() * 2 - 1;
-    b0 = 0.99886 * b0 + white * 0.0555179;
-    b1 = 0.99332 * b1 + white * 0.0750759;
-    b2 = 0.96900 * b2 + white * 0.1538520;
-    b3 = 0.86650 * b3 + white * 0.3104856;
-    b4 = 0.55000 * b4 + white * 0.5329522;
-    b5 = -0.7616 * b5 - white * 0.0168980;
-    let pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.065;
-    b6 = white * 0.115926;
-    const swell = 0.88 + 0.12 * Math.sin((i / len) * Math.PI * 6);
-    out[i] = Math.max(-0.85, Math.min(0.85, pink * swell));
-  }
+  crowdRenderPromise = (async () => {
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OAC || !audioCtx) return null;
 
-  const fadeSamples = Math.floor(sr * 0.18);
-  for (let i = 0; i < fadeSamples; i++) {
-    const t = i / fadeSamples;
-    out[i] = out[i] * t + out[len - fadeSamples + i] * (1 - t);
+    const sr = 44100;
+    const loopSec = 4.0;
+    const padSec = 0.4;
+    const totalSamples = Math.ceil((loopSec + padSec) * sr);
+    const offCtx = new OAC(1, totalSamples, sr);
+
+    // 温かみのあるピンクノイズを作成
+    const rawBuf = offCtx.createBuffer(1, totalSamples, sr);
+    const rawOut = rawBuf.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < totalSamples; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      let pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.08;
+      b6 = white * 0.115926;
+      const swell = 0.86 + 0.14 * Math.sin((i / (loopSec * sr)) * Math.PI * 4);
+      rawOut[i] = pink * swell;
+    }
+
+    const src = offCtx.createBufferSource();
+    src.buffer = rawBuf;
+
+    const filtA = offCtx.createBiquadFilter();
+    filtA.type = 'bandpass';
+    filtA.frequency.value = 680;
+    filtA.Q.value = 1.8;
+
+    const filtB = offCtx.createBiquadFilter();
+    filtB.type = 'bandpass';
+    filtB.frequency.value = 1420;
+    filtB.Q.value = 2.0;
+
+    const gA = offCtx.createGain();
+    gA.gain.value = 0.55;
+    const gB = offCtx.createGain();
+    gB.gain.value = 0.42;
+
+    const lfo1 = offCtx.createOscillator();
+    lfo1.type = 'sine';
+    lfo1.frequency.value = 0.5; // 4秒でちょうど2周期＝ループ境界が完全一致！
+    const d1 = offCtx.createGain();
+    d1.gain.value = 105;
+    lfo1.connect(d1);
+    d1.connect(filtA.frequency);
+
+    const lfo2 = offCtx.createOscillator();
+    lfo2.type = 'sine';
+    lfo2.frequency.value = 0.75; // 4秒でちょうど3周期＝ループ境界が完全一致！
+    const d2 = offCtx.createGain();
+    d2.gain.value = 165;
+    lfo2.connect(d2);
+    d2.connect(filtB.frequency);
+
+    src.connect(filtA);
+    src.connect(filtB);
+    filtA.connect(gA);
+    filtB.connect(gB);
+    gA.connect(offCtx.destination);
+    gB.connect(offCtx.destination);
+
+    src.start(0);
+    lfo1.start(0);
+    lfo2.start(0);
+
+    const rendered = await offCtx.startRendering();
+    const rData = rendered.getChannelData(0);
+
+    // 4秒ループ切り出し＆クロスフェード＆安全な 0.55 ピークへ厳密ノーマライズ！
+    const loopSamples = Math.round(loopSec * sr);
+    const startOffset = Math.round(0.2 * sr);
+    const finalBuf = audioCtx.createBuffer(1, loopSamples, sr);
+    const out = finalBuf.getChannelData(0);
+
+    for (let i = 0; i < loopSamples; i++) {
+      out[i] = rData[startOffset + i] || 0;
+    }
+    const fadeLen = Math.floor(0.2 * sr);
+    for (let i = 0; i < fadeLen; i++) {
+      const t = i / fadeLen;
+      const tailVal = rData[startOffset + loopSamples + i] || out[loopSamples - fadeLen + i];
+      out[i] = out[i] * t + tailVal * (1 - t);
+    }
+
+    let maxPeak = 0;
+    for (let i = 0; i < loopSamples; i++) {
+      const a = Math.abs(out[i]);
+      if (a > maxPeak) maxPeak = a;
+    }
+    const norm = maxPeak > 0.0001 ? 0.55 / maxPeak : 1.0;
+    for (let i = 0; i < loopSamples; i++) {
+      out[i] *= norm;
+    }
+
+    crowdBakedBuffer = finalBuf;
+    return crowdBakedBuffer;
+  })();
+
+  try {
+    return await crowdRenderPromise;
+  } catch (_) {
+    crowdRenderPromise = null;
+    return null;
   }
-  crowdBuffer = buf;
 }
 
 export function stopCrowdSe(fadeSec = 0.4) {
   crowdToken++;
   const src = crowdSource;
-  const l1 = crowdLfo1;
-  const l2 = crowdLfo2;
   const g = crowdMasterGain;
   crowdSource = null;
-  crowdLfo1 = null;
-  crowdLfo2 = null;
   crowdMasterGain = null;
 
   if (!src) return;
@@ -820,64 +850,32 @@ export function stopCrowdSe(fadeSec = 0.4) {
       g.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
       setTimeout(() => {
         try { src.stop(); src.disconnect(); } catch (_) {}
-        try { if (l1) { l1.stop(); l1.disconnect(); } } catch (_) {}
-        try { if (l2) { l2.stop(); l2.disconnect(); } } catch (_) {}
         try { g.disconnect(); } catch (_) {}
       }, Math.ceil(fadeSec * 1000) + 50);
     } else {
       src.stop();
       src.disconnect();
-      if (l1) { l1.stop(); l1.disconnect(); }
-      if (l2) { l2.stop(); l2.disconnect(); }
       if (g) g.disconnect();
     }
   } catch (_) {}
 }
 
-export function startCrowdSe() {
+export async function startCrowdSe() {
   stopCrowdSe(0.08);
   const myToken = ++crowdToken;
   initAudio();
   if (!audioCtx || !masterBus || myToken !== crowdToken) return;
 
+  // カウントダウン中にスタジアムBGMも裏で一瞬で事前焼き上げしておく！
+  ensureStadiumBgmBuffer();
+
   try {
-    ensureCrowdBuffer();
-    if (!crowdBuffer) return;
+    const buf = await ensureCrowdBakedBuffer();
+    if (myToken !== crowdToken || !buf) return;
 
     const src = audioCtx.createBufferSource();
-    src.buffer = crowdBuffer;
+    src.buffer = buf;
     src.loop = true;
-
-    const filtA = audioCtx.createBiquadFilter();
-    filtA.type = 'bandpass';
-    filtA.frequency.value = 680;
-    filtA.Q.value = 1.8;
-
-    const filtB = audioCtx.createBiquadFilter();
-    filtB.type = 'bandpass';
-    filtB.frequency.value = 1420;
-    filtB.Q.value = 2.0;
-
-    const gainA = audioCtx.createGain();
-    gainA.gain.value = 0.48;
-    const gainB = audioCtx.createGain();
-    gainB.gain.value = 0.36;
-
-    const lfo1 = audioCtx.createOscillator();
-    lfo1.type = 'sine';
-    lfo1.frequency.value = 0.32;
-    const lfo1Depth = audioCtx.createGain();
-    lfo1Depth.gain.value = 110;
-    lfo1.connect(lfo1Depth);
-    lfo1Depth.connect(filtA.frequency);
-
-    const lfo2 = audioCtx.createOscillator();
-    lfo2.type = 'sine';
-    lfo2.frequency.value = 0.46;
-    const lfo2Depth = audioCtx.createGain();
-    lfo2Depth.gain.value = 180;
-    lfo2.connect(lfo2Depth);
-    lfo2Depth.connect(filtB.frequency);
 
     const master = audioCtx.createGain();
     const now = audioCtx.currentTime;
@@ -885,21 +883,11 @@ export function startCrowdSe() {
     master.gain.linearRampToValueAtTime(soundEnabled ? 0.36 : 0.0001, now + 0.65);
     master.gain.linearRampToValueAtTime(soundEnabled ? 0.24 : 0.0001, now + 2.2);
 
-    src.connect(filtA);
-    src.connect(filtB);
-    filtA.connect(gainA);
-    filtB.connect(gainB);
-    gainA.connect(master);
-    gainB.connect(master);
+    src.connect(master);
     master.connect(masterBus);
-
     src.start(now);
-    lfo1.start(now);
-    lfo2.start(now);
 
     crowdSource = src;
-    crowdLfo1 = lfo1;
-    crowdLfo2 = lfo2;
     crowdMasterGain = master;
   } catch (_) {}
 }
@@ -916,7 +904,7 @@ export function boostCrowdSe() {
 }
 
 // ==========================================
-// 5. 効果音シンセ（全フェードイン＆マスターバス経由でノイズゼロ）
+// 5. 効果音シンセ（終了時に自動disconnectでメモリ＆CPUリークゼロ！）
 // ==========================================
 function playTone(freq, endFreq, duration, type = 'square', vol = 0.12, delay = 0) {
   if (!soundEnabled) return;
@@ -935,6 +923,9 @@ function playTone(freq, endFreq, duration, type = 'square', vol = 0.12, delay = 
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
     osc.connect(gain);
     gain.connect(masterBus);
+    osc.onended = () => {
+      try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+    };
     osc.start(start);
     osc.stop(start + duration + 0.01);
   } catch (_) {}
@@ -969,6 +960,9 @@ function playNoiseBurst(duration = 0.14, vol = 0.15, cutoff = 1100) {
     src.connect(filter);
     filter.connect(gain);
     gain.connect(masterBus);
+    src.onended = () => {
+      try { src.disconnect(); filter.disconnect(); gain.disconnect(); } catch (_) {}
+    };
     src.start(now);
     src.stop(now + duration + 0.01);
   } catch (_) {}
