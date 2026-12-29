@@ -1,5 +1,5 @@
 // ==========================================
-// 全3カップ・全9コースのデータ定義・共通ユーティリティ
+// 全4カップ・全12コースのデータ定義・共通ユーティリティ
 // ==========================================
 
 export const WORLD_SIZE = 320;
@@ -38,6 +38,17 @@ export const CUPS = [
     btnClass: 'mountain-btn',
     courseIds: ['pocket_circuit_3', 'happy_stadium', 'ruby_lake'],
     rankThresholds: { S: 155, A: 185, B: 220 },
+  },
+  {
+    id: 'luna_cup',
+    cupNumber: 4,
+    label: '最終カップ',
+    name: 'ルナカップ',
+    icon: '🌙',
+    cardClass: 'cup-luna',
+    btnClass: 'luna-btn',
+    courseIds: ['sapphire_highway', 'space_base', 'pocket_circuit_4'],
+    rankThresholds: { S: 170, A: 202, B: 240 },
   },
 ];
 
@@ -286,7 +297,7 @@ export const COURSES = [
     name: 'ハッピースタジアム',
     icon: '🏟️',
     difficulty: '★★★',
-    shortDesc: '大歓声の黄色いクネクネ球場！終盤の特大ジャンプ＆赤リング！',
+    shortDesc: '大歓声の黄色い球場！終盤の特大ジャンプ＆赤リング！',
     theme: 'stadium',
     offroadType: 'grass',
     bgmId: 'happy_stadium',
@@ -304,7 +315,6 @@ export const COURSES = [
     roadWidth: 88,
     curbWidth: 106,
     boostIndices: [55, 190, 275],
-    // 終盤ストレートの特大ジャンプ台＆空中の赤いリング定義
     jumpPadSpecs: [
       { index: 328, launchVy: 25.5, boostSpeed: 75, boostDuration: 1.5 },
     ],
@@ -312,24 +322,10 @@ export const COURSES = [
       { index: 342, height: 8.8, radius: 6.8 },
     ],
     controlPoints: [
-      [845, 390], // 0: スタート／ゴール（北向き）
-      [845, 210],
-      [760, 125],
-      [580, 145],
-      [490, 275],
-      [365, 140],
-      [195, 160],
-      [140, 310],
-      [295, 405],
-      [465, 455],
-      [440, 595],
-      [240, 560],
-      [145, 690],
-      [260, 865],
-      [490, 815],
-      [720, 880],
-      [845, 800], // 16: 終盤の特大ジャンプストレート入口
-      [845, 620], // 17: 終盤ストレート中盤（赤リング→ゴール！）
+      [845, 390], [845, 210], [760, 125], [580, 145], [490, 275],
+      [365, 140], [195, 160], [140, 310], [295, 405], [465, 455],
+      [440, 595], [240, 560], [145, 690], [260, 865], [490, 815],
+      [720, 880], [845, 800], [845, 620],
     ],
   },
   {
@@ -341,7 +337,7 @@ export const COURSES = [
     difficulty: '★★★',
     shortDesc: '雄大な連山を望む茜色の宝石湖！水しぶきを上げて走ろう',
     theme: 'lake',
-    offroadType: 'grass', // 浅瀬の湖（水しぶき減速）
+    offroadType: 'grass',
     bgmId: null,
     hasCrowdSe: false,
     skyColor: '#f43f5e',
@@ -361,6 +357,115 @@ export const COURSES = [
       [835, 650], [835, 340], [770, 160], [550, 135], [310, 155],
       [160, 275], [175, 455], [380, 445], [570, 515], [460, 665],
       [240, 665], [165, 815], [350, 885], [650, 880], [815, 800],
+    ],
+  },
+
+  // ==========================================
+  // 最終カップ（第4カップ）：ルナカップ
+  // ==========================================
+  {
+    id: 'sapphire_highway',
+    cupNumber: 4,
+    courseNumber: 1,
+    name: 'サファイアハイウェイ',
+    icon: '🛣️',
+    difficulty: '★★☆',
+    shortDesc: '曇り空と高層ビル群！無人の高速道路を全開ドライブ',
+    theme: 'highway',
+    offroadType: 'grass',
+    bgmId: null,
+    hasCrowdSe: false,
+    skyColor: '#64748b',
+    fogColor: '#94a3b8',
+    fogNear: 95,
+    fogFar: 295,
+    hemiSky: '#e2e8f0',
+    hemiGround: '#1e293b',
+    hemiIntensity: 1.12,
+    dirColor: '#e2e8f0',
+    dirIntensity: 0.98,
+    minimapColor: '#60a5fa',
+    roadWidth: 96,
+    curbWidth: 112,
+    boostIndices: [18, 125, 225],
+    controlPoints: [
+      [850, 680], [850, 290], [780, 140], [520, 130], [240, 145],
+      [145, 280], [175, 470], [360, 515], [360, 660], [175, 730],
+      [220, 875], [490, 885], [740, 875], [845, 790],
+    ],
+  },
+  {
+    id: 'space_base',
+    cupNumber: 4,
+    courseNumber: 2,
+    name: 'うちゅうきち',
+    icon: '🚀',
+    difficulty: '★★★',
+    shortDesc: '曲がり角多めの宇宙基地エリアと青い地球が見える月エリア！',
+    theme: 'space',
+    offroadType: 'grass',
+    bgmId: 'space_base',
+    hasCrowdSe: false,
+    skyColor: '#050816',
+    fogColor: '#0b1129',
+    fogNear: 95,
+    fogFar: 320,
+    hemiSky: '#93c5fd',
+    hemiGround: '#1e293b',
+    hemiIntensity: 1.12,
+    dirColor: '#e0f2fe',
+    dirIntensity: 1.25,
+    minimapColor: '#38bdf8',
+    roadWidth: 82,
+    curbWidth: 98,
+    splitX: 500, // 右(x>=500): 宇宙基地エリア / 左(x<500): 月エリア
+    airlockIndices: [128, 271],
+    boostIndices: [52, 175, 255, 340],
+    controlPoints: [
+      // 宇宙基地エリア前半（右半分：曲がり角多め！）
+      [875, 580], [875, 405], [655, 405], [655, 255], [860, 250], [835, 120], [570, 140],
+      // 月エリア（左半分：クレーターと青い地球を望む月面！）
+      [390, 150], [175, 190], [135, 365], [315, 495], [145, 650], [195, 850], [400, 865],
+      // 宇宙基地エリア後半（再びクランク連続でゴールへ！）
+      [575, 865], [590, 625], [740, 625], [755, 845], [875, 790],
+    ],
+  },
+  {
+    id: 'pocket_circuit_4',
+    cupNumber: 4,
+    courseNumber: 3,
+    name: 'ポケットサーキット4',
+    icon: '🏆',
+    difficulty: '★★★★',
+    isMaxStar: true,
+    shortDesc: '唯一の★4！サーキット1・2・3のすべてを合わせ盛りした最終試練',
+    theme: 'circuit', // 背景はポケットサーキット1と同じ王道の青空＆芝生！
+    offroadType: 'grass',
+    bgmId: null,
+    hasCrowdSe: false,
+    skyColor: '#57c1ff',
+    fogColor: '#7dd3fc',
+    fogNear: 110,
+    fogFar: 310,
+    hemiSky: '#ffffff',
+    hemiGround: '#4a9e42',
+    hemiIntensity: 1.15,
+    dirColor: '#fffbe0',
+    dirIntensity: 1.2,
+    minimapColor: '#fde047',
+    roadWidth: 78,
+    curbWidth: 94,
+    boostIndices: [22, 165, 295, 385, 465],
+    controlPoints: [
+      // サーキット1：高速ストレート＆第1高速コーナー
+      [880, 650], [880, 350], [855, 160],
+      // サーキット3：連続ジグザグ地帯
+      [740, 120], [655, 250], [555, 120], [460, 250], [355, 120], [240, 235],
+      // サーキット2：タイトコーナー＆中央ヘアピン＆連続S字
+      [125, 195], [120, 355], [275, 420], [450, 395], [625, 420], [660, 540],
+      [480, 545], [345, 610], [165, 560], [125, 725],
+      // 1+2+3の総決算：南ジグザグ＆最終シケイン
+      [245, 885], [415, 780], [545, 895], [685, 760], [835, 875], [880, 775],
     ],
   },
 ];
@@ -387,7 +492,6 @@ export function worldToCanvas(wx, wz) {
   };
 }
 
-// Catmull-Rom曲線で滑らかな閉ループを生成
 export function buildSmoothLoop(pts, subdivisions = 20) {
   const result = [];
   const n = pts.length;
