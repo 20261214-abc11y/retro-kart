@@ -288,7 +288,7 @@
       box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
     }
 
-    /* カップカード（第1リーフ／第2レイン／第3マウンテンで色分け！） */
+    /* カップカード（第1〜第4最終カップで色分け！） */
     .cup-card {
       background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
       border: 3px solid #f59e0b;
@@ -304,6 +304,11 @@
     .cup-card.cup-mountain {
       background: linear-gradient(135deg, #fff1f2 0%, #ffedd5 100%);
       border-color: #e11d48;
+    }
+    .cup-card.cup-luna {
+      background: linear-gradient(135deg, #0f172a 0%, #312e81 100%);
+      border-color: #facc15;
+      box-shadow: 0 4px 16px rgba(49, 46, 129, 0.4);
     }
     .cup-header {
       display: flex;
@@ -323,6 +328,9 @@
     .cup-card.cup-mountain .cup-name {
       color: #9f1239;
     }
+    .cup-card.cup-luna .cup-name {
+      color: #fef08a;
+    }
     .cup-best {
       font-size: 11px;
       font-weight: 800;
@@ -341,6 +349,11 @@
       color: #be123c;
       border-color: #fda4af;
     }
+    .cup-card.cup-luna .cup-best {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fde047;
+      border-color: #818cf8;
+    }
     .cup-course-pills {
       display: flex;
       flex-direction: column;
@@ -357,6 +370,14 @@
       justify-content: space-between;
       align-items: center;
       color: #1e293b;
+    }
+    .cup-card.cup-luna .course-pill {
+      background: rgba(255,255,255,0.12);
+      color: #f8fafc;
+    }
+    .star-max {
+      color: #f59e0b !important;
+      font-weight: 900;
     }
 
     /* コース個別一覧 */
@@ -450,6 +471,11 @@
       border-color: #fde68a;
       box-shadow: 0 4px 0 #881337;
     }
+    .primary-btn.luna-btn {
+      background: linear-gradient(180deg, #6366f1 0%, #1d4ed8 100%);
+      border-color: #fde047;
+      box-shadow: 0 4px 0 #1e1b4b;
+    }
     .primary-btn:active {
       transform: translateY(2px);
       box-shadow: 0 2px 0 #7f1d1d;
@@ -459,6 +485,9 @@
     }
     .primary-btn.mountain-btn:active {
       box-shadow: 0 2px 0 #881337;
+    }
+    .primary-btn.luna-btn:active {
+      box-shadow: 0 2px 0 #1e1b4b;
     }
     .secondary-btn {
       background: #e2e8f0;
@@ -562,7 +591,7 @@
     <!-- 1) メインメニュー -->
     <div class="card" id="menuView">
       <h1>🏎️ SUPER POCKET KART</h1>
-      <div class="version-tag">Ver 0.4 — 第3カップ「マウンテンカップ」追加！</div>
+      <div class="version-tag">Ver 0.5 — 最終カップ「ルナカップ」登場！（全12コース）</div>
 
       <div class="mode-tabs">
         <button id="tabCup" class="mode-tab active">🏆 カップ戦</button>
@@ -583,7 +612,7 @@
         <b>🎮 操作のコツ</b><br>
         ・左の <b>◀ ▶</b> でハンドル（指スライド対応）<br>
         ・曲がりながら <b>DRIFT</b> 長押し→火花で離すと<b>ミニターボ！</b><br>
-        ・<b>ハッピースタジアム</b>終盤の特大ジャンプ台で<b>赤いリング</b>をくぐろう！
+        ・最終カップ「<b>ルナカップ</b>」唯一の<b>★★★★</b>コースに挑戦しよう！
       </div>
       <div id="bgmStatus">🎵 BGM準備中...</div>
     </div>
@@ -599,6 +628,6 @@
     </div>
   </div>
 
-  <script type="module" src="./main.js?v=4"></script>
+  <script type="module" src="./main.js?v=5"></script>
 </body>
 </html>
