@@ -11,7 +11,7 @@ import {
   boostCrowdSe,
   stopCrowdSe,
   sfx,
-} from './audio.js?v=5';
+} from './audio.js?v=6';
 import {
   WORLD_SIZE,
   TEX_SIZE,
@@ -22,11 +22,11 @@ import {
   worldToCanvas,
   canvasToWorld,
   disposeObject3D,
-} from './courses_data.js?v=5';
-import { buildCourseRuntime } from './courses_builder.js?v=5';
+} from './courses_data.js?v=6';
+import { buildCourseRuntime } from './courses_builder.js?v=6';
 
 // ==========================================
-// 1. 基本定数 & 記録保存（第1〜第3カップの記録をそのまま引き継ぎ）
+// 1. 基本定数 & 記録保存（既存記録そのまま引き継ぎ）
 // ==========================================
 const TOTAL_LAPS = 3;
 const KART_RADIUS = 1.65;
@@ -338,7 +338,6 @@ let passedSection = 0;
 let countdownTimers = [];
 let bannerTimer = null;
 
-// うちゅうきちエリア管理（'base' | 'moon'）
 let currentSpaceArea = 'base';
 let areaBannerCooldown = 0;
 
@@ -488,7 +487,7 @@ function startRace(courseId) {
 
   const course = currentRuntime.course;
 
-  // 内蔵BGM（ハッピースタジアム / うちゅうきち）をカウントダウン中に裏で一瞬で事前準備！
+  // 全内蔵BGM（スタジアム / うちゅうきち / サファイアハイウェイ）をカウントダウン中に一瞬で事前準備！
   prepareBgmForCourse(course);
 
   if (course.hasCrowdSe) {
@@ -509,14 +508,14 @@ function startRace(courseId) {
     if (course.bgmId === 'happy_stadium') {
       startBgmForCourse(course);
       boostCrowdSe();
-    } else if (course.bgmId === 'space_base') {
+    } else if (course.bgmId === 'space_base' || course.bgmId === 'sapphire_highway') {
       startBgmForCourse(course);
     }
   }, 2850));
 }
 
 // ==========================================
-// 7. メニュー＆リザルト画面（全4カップ・星4特別表示）
+// 7. メニュー＆リザルト画面
 // ==========================================
 function renderMenu() {
   cupList.innerHTML = '';
@@ -738,7 +737,7 @@ retryBtn.addEventListener('click', () => {
 });
 
 // ==========================================
-// 8. 落下復帰・障害物・ジャンプ台・赤リング・宇宙エリア切替
+// 8. 落下復帰・障害物衝突（円＆四角AABB）・ジャンプ台・赤リング
 // ==========================================
 function triggerFallOut() {
   kart.falling = true;
@@ -780,49 +779,147 @@ function respawnOnBridge() {
   sfx.respawn();
 }
 
+function emitCollisionEffects(obs, hitX, hitZ) {
+  if (kart.bumpCooldown > 0) return;
+  kart.bumpCooldown = 0.24;
+
+  if (obs.type === 'snowman') {
+    sfx.snowmanHit();
+    for (let k = 0; k < 8; k++) {
+      spawnParticle(
+        hitX + (Math.random() - 0.5) * 2.2,
+        1.6 + Math.random() * 2.2,
+        hitZ + (Math.random() - 0.5) * 2.2,
+        k % 3 === 0 ? '#bae6fd' : '#ffffff',
+        (Math.random() - 0.5) * 14,
+        4 + Math.random() * 7,
+        (Math.random() - 0.5) * 14,
+        0.42
+      );
+    }
+  } else if (obs.type === 'electric_sign') {
+    // 青黒いLED矢印電光看板：青い電気スパーク10粒＋電子衝突音！
+    sfx.electricHit();
+    const sparkCols = ['#38bdf8', '#0ea5e9', '#ffffff', '#60a5fa'];
+    for (let k = 0; k < 10; k++) {
+      spawnParticle(
+        hitX + (Math.random() - 0.5) * 2.4,
+        1.8 + Math.random() * 2.6,
+        hitZ + (Math.random() - 0.5) * 2.4,
+        sparkCols[k % sparkCols.length],
+        (Math.random() - 0.5) * 18,
+        5 + Math.random() * 8,
+        (Math.random() - 0.5) * 18,
+        0.4
+      );
+    }
+  } else {
+    // 街灯・ゲート柱・中層ビル：金属火花＆コンクリート煙＋硬い衝突音！
+    sfx.metalHit();
+    const hitCols = obs.type === 'building'
+      ? ['#cbd5e1', '#94a3b8', '#fde047']
+      : ['#fde047', '#38bdf8', '#ffffff'];
+    for (let k = 0; k < 8; k++) {
+      spawnParticle(
+        hitX + (Math.random() - 0.5) * 1.8,
+        1.2 + Math.random() * 1.8,
+        hitZ + (Math.random() - 0.5) * 1.8,
+        hitCols[k % hitCols.length],
+        (Math.random() - 0.5) * 15,
+        4 + Math.random() * 6,
+        (Math.random() - 0.5) * 15,
+        0.34
+      );
+    }
+  }
+}
+
+// 円形（雪だるま・街灯・柱・電光看板）＆四角形AABB（中層ビル）完全対応の当たり判定！
 function resolveObstacleCollisions() {
   const obsList = currentRuntime.obstacles;
   if (!obsList || obsList.length === 0) return;
-  if (kart.y > 4.2) return;
 
   const limit = WORLD_SIZE / 2 - 15;
   for (const obs of obsList) {
-    const dx = kart.x - obs.x;
-    const dz = kart.z - obs.z;
-    const minDist = KART_RADIUS + obs.radius;
-    const distSq = dx * dx + dz * dz;
+    // 雪だるまのみ高いジャンプで飛び越え可能（ビル・街灯・柱は高さがあるので常に判定）
+    if (obs.type === 'snowman' && kart.y > 4.2) continue;
 
-    if (distSq < minDist * minDist) {
-      const dist = Math.sqrt(distSq) || 0.001;
-      const nx = dx / dist;
-      const nz = dz / dist;
+    let hit = false;
+    let nx = 0;
+    let nz = 0;
+    let pushX = kart.x;
+    let pushZ = kart.z;
+    let hitX = obs.x;
+    let hitZ = obs.z;
 
-      kart.x = Math.max(-limit, Math.min(limit, obs.x + nx * (minDist + 0.16)));
-      kart.z = Math.max(-limit, Math.min(limit, obs.z + nz * (minDist + 0.16)));
+    if (obs.shape === 'box') {
+      // 四角形（AABB）ビル壁の精密衝突判定（めり込み・スタック0%！）
+      const minX = obs.x - obs.halfW;
+      const maxX = obs.x + obs.halfW;
+      const minZ = obs.z - obs.halfD;
+      const maxZ = obs.z + obs.halfD;
+      const closestX = Math.max(minX, Math.min(maxX, kart.x));
+      const closestZ = Math.max(minZ, Math.min(maxZ, kart.z));
+      const dx = kart.x - closestX;
+      const dz = kart.z - closestZ;
+      const distSq = dx * dx + dz * dz;
 
-      kart.knockVx = nx * 19;
-      kart.knockVz = nz * 19;
-      kart.speed = Math.min(kart.speed * 0.35, 14);
-      kart.driftDir = 0;
-      kart.driftCharge = 0;
-      obs.hitTimer = 0.6;
-
-      if (kart.bumpCooldown <= 0) {
-        sfx.snowmanHit();
-        kart.bumpCooldown = 0.24;
-        for (let k = 0; k < 8; k++) {
-          spawnParticle(
-            obs.x + (Math.random() - 0.5) * 2.2,
-            1.6 + Math.random() * 2.2,
-            obs.z + (Math.random() - 0.5) * 2.2,
-            k % 3 === 0 ? '#bae6fd' : '#ffffff',
-            (Math.random() - 0.5) * 14,
-            4 + Math.random() * 7,
-            (Math.random() - 0.5) * 14,
-            0.42
-          );
+      if (distSq < KART_RADIUS * KART_RADIUS) {
+        hit = true;
+        hitX = closestX;
+        hitZ = closestZ;
+        if (distSq > 0.0001) {
+          const dist = Math.sqrt(distSq);
+          nx = dx / dist;
+          nz = dz / dist;
+          pushX = closestX + nx * (KART_RADIUS + 0.16);
+          pushZ = closestZ + nz * (KART_RADIUS + 0.16);
+        } else {
+          // 内部侵入時の最短辺脱出フォールバック
+          const penL = kart.x - minX;
+          const penR = maxX - kart.x;
+          const penT = kart.z - minZ;
+          const penB = maxZ - kart.z;
+          const m = Math.min(penL, penR, penT, penB);
+          if (m === penL) { nx = -1; nz = 0; pushX = minX - KART_RADIUS - 0.16; }
+          else if (m === penR) { nx = 1; nz = 0; pushX = maxX + KART_RADIUS + 0.16; }
+          else if (m === penT) { nx = 0; nz = -1; pushZ = minZ - KART_RADIUS - 0.16; }
+          else { nx = 0; nz = 1; pushZ = maxZ + KART_RADIUS + 0.16; }
         }
       }
+    } else {
+      // 円形コライダー（雪だるま・街灯・ゲート柱・青黒LED電光看板）
+      const dx = kart.x - obs.x;
+      const dz = kart.z - obs.z;
+      const minDist = KART_RADIUS + obs.radius;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < minDist * minDist) {
+        hit = true;
+        const dist = Math.sqrt(distSq) || 0.001;
+        nx = dx / dist;
+        nz = dz / dist;
+        pushX = obs.x + nx * (minDist + 0.16);
+        pushZ = obs.z + nz * (minDist + 0.16);
+        hitX = obs.x + nx * obs.radius;
+        hitZ = obs.z + nz * obs.radius;
+      }
+    }
+
+    if (hit) {
+      kart.x = Math.max(-limit, Math.min(limit, pushX));
+      kart.z = Math.max(-limit, Math.min(limit, pushZ));
+
+      const rebound = obs.type === 'building' ? 21 : 19;
+      kart.knockVx = nx * rebound;
+      kart.knockVz = nz * rebound;
+      kart.speed = Math.min(kart.speed * 0.32, 13);
+      kart.driftDir = 0;
+      kart.driftCharge = 0;
+
+      if (obs.mesh) {
+        obs.hitTimer = 0.6;
+      }
+      emitCollisionEffects(obs, hitX, hitZ);
     }
   }
 }
@@ -923,7 +1020,6 @@ function checkRedRings() {
   }
 }
 
-// うちゅうきち：宇宙基地エリア ⇔ 月エリアの切り替わり検出
 function checkSpaceAreaTransition(dt) {
   const c = currentRuntime.course;
   if (c.theme !== 'space' || !c.splitX) return;
@@ -1161,7 +1257,6 @@ function update(dt) {
         checkRedRings();
         checkSpaceAreaTransition(dt);
 
-        // 全12コース別パーティクル演出
         if (kart.y === 0) {
           if (kart.driftDir !== 0 && kart.driftCharge > 0.25) {
             const sparkColor = kart.driftCharge > 1.55 ? '#ff6d00' : (kart.driftCharge > 0.7 ? '#38bdf8' : '#ffffff');
@@ -1234,7 +1329,6 @@ function update(dt) {
     }
   }
 
-  // カート3Dモデル更新
   kartRoot.position.set(kart.x, 0, kart.z);
   kartRoot.rotation.y = kart.angle;
   kartVisual.position.y = kart.y;
@@ -1252,7 +1346,6 @@ function update(dt) {
     fw.rotation.y = -steerInput * 0.45;
   }
 
-  // パーティクル更新
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.life -= dt;
@@ -1269,7 +1362,6 @@ function update(dt) {
     }
   }
 
-  // カメラ追従
   if (gamePhase === 'menu') {
     camera.position.set(
       kart.x + Math.sin(camState.angle) * 18,
