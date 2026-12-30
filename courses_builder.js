@@ -15,7 +15,7 @@ import {
   buildStadiumScenery,
   buildHighwayScenery,
   buildSpaceScenery,
-} from './scenery_stadium.js?v=6';
+} from './scenery_stadium.js?v=7';
 
 // ==========================================
 // 1. 共通パーツ（全テーマ対応スタートゲート・山・雲）
@@ -72,28 +72,11 @@ function buildStartGate(course, sp0, gateAngle, group, obstacles) {
     const line = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 2 + 2, 0.7, 2.2), glowMat); line.position.set(0, 12.2, 0);
     gateGroup.add(leftP, rightP, bar, line);
 
-    // サファイアハイウェイのスタートゲート左右柱にも当たり判定を登録！
     if (obstacles) {
       const cosG = Math.cos(gateAngle);
       const sinG = Math.sin(gateAngle);
-      obstacles.push({
-        shape: 'circle',
-        x: sp0.x - halfSpan * cosG,
-        z: sp0.z + halfSpan * sinG,
-        radius: 1.45,
-        mesh: null,
-        hitTimer: 0,
-        type: 'metal',
-      });
-      obstacles.push({
-        shape: 'circle',
-        x: sp0.x + halfSpan * cosG,
-        z: sp0.z - halfSpan * sinG,
-        radius: 1.45,
-        mesh: null,
-        hitTimer: 0,
-        type: 'metal',
-      });
+      obstacles.push({ shape: 'circle', x: sp0.x - halfSpan * cosG, z: sp0.z + halfSpan * sinG, radius: 1.45, mesh: null, hitTimer: 0, type: 'metal' });
+      obstacles.push({ shape: 'circle', x: sp0.x + halfSpan * cosG, z: sp0.z - halfSpan * sinG, radius: 1.45, mesh: null, hitTimer: 0, type: 'metal' });
     }
   } else if (course.theme === 'space') {
     const metalMat = new THREE.MeshLambertMaterial({ color: '#334155' });
@@ -106,6 +89,14 @@ function buildStartGate(course, sp0, gateAngle, group, obstacles) {
     const g1 = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 2 + 2, 0.9, 2.8), cyanGlow); g1.position.set(0, 13.8, 0);
     const g2 = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 2, 0.5, 2.8), orangeGlow); g2.position.set(0, 12.3, 0);
     gateGroup.add(leftP, rightP, bar, g1, g2);
+
+    // うちゅうきちのスタートゲート左右柱にも当たり判定を登録！
+    if (obstacles) {
+      const cosG = Math.cos(gateAngle);
+      const sinG = Math.sin(gateAngle);
+      obstacles.push({ shape: 'circle', x: sp0.x - halfSpan * cosG, z: sp0.z + halfSpan * sinG, radius: 1.6, mesh: null, hitTimer: 0, type: 'metal' });
+      obstacles.push({ shape: 'circle', x: sp0.x + halfSpan * cosG, z: sp0.z - halfSpan * sinG, radius: 1.6, mesh: null, hitTimer: 0, type: 'metal' });
+    }
   } else {
     let barColor = '#dc2626';
     if (course.theme === 'circuit2') barColor = '#0284c7';
@@ -717,10 +708,10 @@ export function buildCourseRuntime(courseId, renderer) {
   } else if (course.theme === 'highway') {
     highwayFx = buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceType, obstacles);
   } else if (course.theme === 'space') {
-    buildSpaceScenery(worldGroup, course, trackPoints, getSurfaceType, spinners);
+    buildSpaceScenery(worldGroup, course, trackPoints, getSurfaceType, spinners, obstacles);
   }
 
-  // 衝突時に揺れる3Dメッシュ一覧を重複なしでまとめる（2連コライダー競合＆null安全！）
+  // 衝突時に揺れる3Dメッシュを重複なしで登録
   const shakeMeshes = [];
   const seenMesh = new Set();
   for (const obs of obstacles) {
@@ -780,7 +771,6 @@ export function buildCourseRuntime(courseId, renderer) {
       }
     }
 
-    // サファイアハイウェイ：青黒いLED矢印電光看板の流れるアニメーション（16fps軽量更新！）
     if (highwayFx && highwayFx.arrowBoards.length > 0) {
       highwayFx.boardRefreshAccum += dt;
       if (highwayFx.boardRefreshAccum >= 0.06) {
@@ -804,7 +794,6 @@ export function buildCourseRuntime(courseId, renderer) {
       }
     }
 
-    // 衝突オブジェクト（雪だるま・街灯・青黒電光看板）の揺れ更新
     for (const obs of obstacles) {
       if (obs.hitTimer > 0 && obs.mesh) {
         obs.mesh.userData.hitTimer = Math.max(obs.mesh.userData.hitTimer || 0, obs.hitTimer);
@@ -859,8 +848,11 @@ export function buildCourseRuntime(courseId, renderer) {
     if (course.theme === 'space' && course.splitX) {
       ctx.fillStyle = 'rgba(226, 232, 240, 0.16)';
       ctx.fillRect(0, 0, course.splitX, TEX_SIZE);
-      ctx.fillStyle = 'rgba(6, 182, 212, 0.18)';
+      ctx.fillStyle = 'rgba(6, 182, 212, 0.22)';
       ctx.fillRect(course.splitX, 0, TEX_SIZE - course.splitX, TEX_SIZE);
+      // 基地と月面を隔てる仕切り壁ラインをミニマップにも描画！
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.75)';
+      ctx.fillRect(course.splitX - 8, 0, 16, TEX_SIZE);
     }
 
     traceTrackPath(ctx, trackPoints);
@@ -887,11 +879,10 @@ export function buildCourseRuntime(courseId, renderer) {
       ctx.fillStyle = '#f97316';
       for (const idx of course.airlockIndices) {
         const pt = trackPoints[idx % trackPoints.length];
-        ctx.beginPath(); ctx.arc(pt.x, pt.y, 34, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 38, 0, Math.PI * 2); ctx.fill();
       }
     }
 
-    // サファイアハイウェイの青黒LED矢印看板2基の位置を青いドットで表示！
     if (course.arrowBoardSpecs) {
       ctx.fillStyle = '#0ea5e9';
       ctx.strokeStyle = '#040814';
