@@ -23,7 +23,7 @@ import {
   canvasToWorld,
   disposeObject3D,
 } from './courses_data.js?v=6';
-import { buildCourseRuntime } from './courses_builder.js?v=6';
+import { buildCourseRuntime } from './courses_builder.js?v=7';
 
 // ==========================================
 // 1. 基本定数 & 記録保存（既存記録そのまま引き継ぎ）
@@ -121,7 +121,7 @@ const camera = new THREE.PerspectiveCamera(
   62,
   (window.innerWidth || 1) / (window.innerHeight || 1),
   0.5,
-  520
+  700 // 巨大な超リアル地球や満天の星空が遠くからでも途切れない広視界！
 );
 
 const hemiLight = new THREE.HemisphereLight('#ffffff', '#4a9e42', 1.15);
@@ -487,7 +487,6 @@ function startRace(courseId) {
 
   const course = currentRuntime.course;
 
-  // 全内蔵BGM（スタジアム / うちゅうきち / サファイアハイウェイ）をカウントダウン中に一瞬で事前準備！
   prepareBgmForCourse(course);
 
   if (course.hasCrowdSe) {
@@ -798,7 +797,7 @@ function emitCollisionEffects(obs, hitX, hitZ) {
       );
     }
   } else if (obs.type === 'electric_sign') {
-    // 青黒いLED矢印電光看板：青い電気スパーク10粒＋電子衝突音！
+    // 青黒いLED矢印電光看板＆月面ソーラーパネル：青い電気スパーク！
     sfx.electricHit();
     const sparkCols = ['#38bdf8', '#0ea5e9', '#ffffff', '#60a5fa'];
     for (let k = 0; k < 10; k++) {
@@ -813,8 +812,40 @@ function emitCollisionEffects(obs, hitX, hitZ) {
         0.4
       );
     }
+  } else if (obs.type === 'moon_rock') {
+    // 月面の岩塊：月の白銀・グレーの砂煙！
+    sfx.metalHit();
+    const rockCols = ['#e2e8f0', '#94a3b8', '#ffffff'];
+    for (let k = 0; k < 8; k++) {
+      spawnParticle(
+        hitX + (Math.random() - 0.5) * 2.0,
+        1.2 + Math.random() * 1.8,
+        hitZ + (Math.random() - 0.5) * 2.0,
+        rockCols[k % rockCols.length],
+        (Math.random() - 0.5) * 14,
+        4 + Math.random() * 6,
+        (Math.random() - 0.5) * 14,
+        0.38
+      );
+    }
+  } else if (obs.type === 'space_wall') {
+    // 宇宙基地の仕切り壁：シアン＆オレンジのSF火花！
+    sfx.metalHit();
+    const sfCols = ['#38bdf8', '#f97316', '#ffffff'];
+    for (let k = 0; k < 9; k++) {
+      spawnParticle(
+        hitX + (Math.random() - 0.5) * 1.8,
+        1.4 + Math.random() * 2.0,
+        hitZ + (Math.random() - 0.5) * 1.8,
+        sfCols[k % sfCols.length],
+        (Math.random() - 0.5) * 16,
+        4 + Math.random() * 6,
+        (Math.random() - 0.5) * 16,
+        0.36
+      );
+    }
   } else {
-    // 街灯・ゲート柱・中層ビル：金属火花＆コンクリート煙＋硬い衝突音！
+    // 街灯・ゲート柱・中層ビル・基地ドーム＆レーダー
     sfx.metalHit();
     const hitCols = obs.type === 'building'
       ? ['#cbd5e1', '#94a3b8', '#fde047']
@@ -834,14 +865,12 @@ function emitCollisionEffects(obs, hitX, hitZ) {
   }
 }
 
-// 円形（雪だるま・街灯・柱・電光看板）＆四角形AABB（中層ビル）完全対応の当たり判定！
 function resolveObstacleCollisions() {
   const obsList = currentRuntime.obstacles;
   if (!obsList || obsList.length === 0) return;
 
   const limit = WORLD_SIZE / 2 - 15;
   for (const obs of obsList) {
-    // 雪だるまのみ高いジャンプで飛び越え可能（ビル・街灯・柱は高さがあるので常に判定）
     if (obs.type === 'snowman' && kart.y > 4.2) continue;
 
     let hit = false;
@@ -853,7 +882,6 @@ function resolveObstacleCollisions() {
     let hitZ = obs.z;
 
     if (obs.shape === 'box') {
-      // 四角形（AABB）ビル壁の精密衝突判定（めり込み・スタック0%！）
       const minX = obs.x - obs.halfW;
       const maxX = obs.x + obs.halfW;
       const minZ = obs.z - obs.halfD;
@@ -875,7 +903,6 @@ function resolveObstacleCollisions() {
           pushX = closestX + nx * (KART_RADIUS + 0.16);
           pushZ = closestZ + nz * (KART_RADIUS + 0.16);
         } else {
-          // 内部侵入時の最短辺脱出フォールバック
           const penL = kart.x - minX;
           const penR = maxX - kart.x;
           const penT = kart.z - minZ;
@@ -888,7 +915,6 @@ function resolveObstacleCollisions() {
         }
       }
     } else {
-      // 円形コライダー（雪だるま・街灯・ゲート柱・青黒LED電光看板）
       const dx = kart.x - obs.x;
       const dz = kart.z - obs.z;
       const minDist = KART_RADIUS + obs.radius;
@@ -909,7 +935,7 @@ function resolveObstacleCollisions() {
       kart.x = Math.max(-limit, Math.min(limit, pushX));
       kart.z = Math.max(-limit, Math.min(limit, pushZ));
 
-      const rebound = obs.type === 'building' ? 21 : 19;
+      const rebound = (obs.type === 'building' || obs.type === 'space_wall') ? 21 : 19;
       kart.knockVx = nx * rebound;
       kart.knockVz = nz * rebound;
       kart.speed = Math.min(kart.speed * 0.32, 13);
