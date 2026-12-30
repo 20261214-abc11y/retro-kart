@@ -7,19 +7,20 @@ import {
   worldToCanvas,
   buildSmoothLoop,
   traceTrackPath,
-} from './courses_data.js?v=5';
+} from './courses_data.js?v=6';
 import { generateCourseTextures } from './textures_builder.js?v=5';
 import {
   drawStadiumBillboard,
+  drawArrowBoardCanvas,
   buildStadiumScenery,
   buildHighwayScenery,
   buildSpaceScenery,
-} from './scenery_stadium.js?v=5';
+} from './scenery_stadium.js?v=6';
 
 // ==========================================
 // 1. 共通パーツ（全テーマ対応スタートゲート・山・雲）
 // ==========================================
-function buildStartGate(course, sp0, gateAngle, group) {
+function buildStartGate(course, sp0, gateAngle, group, obstacles) {
   const gateGroup = new THREE.Group();
   const halfSpan = (course.roadWidth / 2) * (WORLD_SIZE / TEX_SIZE) + 1.8;
 
@@ -70,6 +71,30 @@ function buildStartGate(course, sp0, gateAngle, group) {
     const bar = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 2 + 4, 3.8, 2.0), sapMat); bar.position.set(0, 13.4, 0);
     const line = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 2 + 2, 0.7, 2.2), glowMat); line.position.set(0, 12.2, 0);
     gateGroup.add(leftP, rightP, bar, line);
+
+    // サファイアハイウェイのスタートゲート左右柱にも当たり判定を登録！
+    if (obstacles) {
+      const cosG = Math.cos(gateAngle);
+      const sinG = Math.sin(gateAngle);
+      obstacles.push({
+        shape: 'circle',
+        x: sp0.x - halfSpan * cosG,
+        z: sp0.z + halfSpan * sinG,
+        radius: 1.45,
+        mesh: null,
+        hitTimer: 0,
+        type: 'metal',
+      });
+      obstacles.push({
+        shape: 'circle',
+        x: sp0.x + halfSpan * cosG,
+        z: sp0.z - halfSpan * sinG,
+        radius: 1.45,
+        mesh: null,
+        hitTimer: 0,
+        type: 'metal',
+      });
+    }
   } else if (course.theme === 'space') {
     const metalMat = new THREE.MeshLambertMaterial({ color: '#334155' });
     const cyanGlow = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
@@ -163,9 +188,7 @@ function buildCircuitScenery(worldGroup, getSurfaceType, variant) {
       [d, 2.25, -edge], [d, 2.25, edge], [-edge, 2.25, d], [edge, 2.25, d],
     ]) {
       const m = new THREE.Mesh(blockGeo, blockMats[ci % blockMats.length]);
-      m.position.set(bx, by, bz);
-      worldGroup.add(m);
-      ci++;
+      m.position.set(bx, by, bz); worldGroup.add(m); ci++;
     }
   }
 
@@ -190,9 +213,7 @@ function buildCircuitScenery(worldGroup, getSurfaceType, variant) {
       const tree = new THREE.Group();
       const trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 1.75;
       const crown = new THREE.Mesh(crownGeo, crownMat); crown.position.y = 6.5;
-      tree.add(trunk, crown);
-      tree.position.set(wx, 0, wz);
-      worldGroup.add(tree);
+      tree.add(trunk, crown); tree.position.set(wx, 0, wz); worldGroup.add(tree);
     }
   }
 
@@ -222,8 +243,7 @@ function buildLakeScenery(worldGroup, getSurfaceType, spinners) {
   for (let d = -edge; d <= edge; d += 12) {
     for (const [bx, bz] of [[d, -edge], [d, edge], [-edge, d], [edge, d]]) {
       const m = new THREE.Mesh(rockGeo, rockMat);
-      m.position.set(bx, 3.2, bz); m.scale.set(1.1, 1.35, 1.1);
-      worldGroup.add(m);
+      m.position.set(bx, 3.2, bz); m.scale.set(1.1, 1.35, 1.1); worldGroup.add(m);
     }
   }
 
@@ -252,21 +272,16 @@ function buildLakeScenery(worldGroup, getSurfaceType, spinners) {
         const gem = new THREE.Mesh(rubyGeo, rubyMat); gem.scale.set(0.85, 1.45, 0.85);
         const ring = new THREE.Mesh(new THREE.TorusGeometry(4.0, 0.25, 6, 16), rubyCoreMat);
         ring.rotation.x = Math.PI / 2;
-        gemGroup.add(gem, ring);
-        gemGroup.position.set(wx, 6.2, wz);
-        worldGroup.add(gemGroup);
+        gemGroup.add(gem, ring); gemGroup.position.set(wx, 6.2, wz); worldGroup.add(gemGroup);
         spinners.push({ mesh: gemGroup, axis: 'y', speed: 1.2 });
       } else if (i % 3 === 1) {
         const boat = new THREE.Group();
         const hull = new THREE.Mesh(hullGeo, hullMat); hull.position.y = 0.5;
         const sail = new THREE.Mesh(sailGeo, sailMat); sail.position.set(0, 3.8, 0);
-        boat.add(hull, sail);
-        boat.position.set(wx, 0, wz); boat.rotation.y = i * 0.9;
-        worldGroup.add(boat);
+        boat.add(hull, sail); boat.position.set(wx, 0, wz); boat.rotation.y = i * 0.9; worldGroup.add(boat);
       } else {
         const rock = new THREE.Mesh(rockGeo, rockMat);
-        rock.position.set(wx, 1.5, wz); rock.scale.set(1.2, 0.7, 1.2);
-        worldGroup.add(rock);
+        rock.position.set(wx, 1.5, wz); rock.scale.set(1.2, 0.7, 1.2); worldGroup.add(rock);
       }
     }
   }
@@ -328,17 +343,14 @@ function buildForestScenery(worldGroup, getSurfaceType) {
           sp.position.set(Math.cos(sa) * 1.45, 2.85, Math.sin(sa) * 1.45);
           mush.add(sp);
         }
-        mush.position.set(wx, 0, wz);
-        worldGroup.add(mush);
+        mush.position.set(wx, 0, wz); worldGroup.add(mush);
       } else {
         const tree = new THREE.Group();
         const trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 2.25;
         const c1 = new THREE.Mesh(cone1Geo, i % 2 === 0 ? leafDark : leafBright); c1.position.y = 6.8;
         const c2 = new THREE.Mesh(cone2Geo, leafBright); c2.position.y = 10.6;
-        tree.add(trunk, c1, c2);
-        tree.scale.setScalar(0.85 + (i % 4) * 0.16);
-        tree.position.set(wx, 0, wz);
-        worldGroup.add(tree);
+        tree.add(trunk, c1, c2); tree.scale.setScalar(0.85 + (i % 4) * 0.16);
+        tree.position.set(wx, 0, wz); worldGroup.add(tree);
       }
     }
   }
@@ -409,8 +421,7 @@ function buildMeadowScenery(worldGroup, getSurfaceType, spinners) {
     const b1 = new THREE.Mesh(bladeGeo, bladeMat);
     const b2 = new THREE.Mesh(bladeGeo, bladeMat); b2.rotation.z = Math.PI / 2;
     hub.add(b1, b2);
-    mill.add(tower, roof, hub);
-    mill.position.set(w.x, 0, w.z); mill.rotation.y = rotY;
+    mill.add(tower, roof, hub); mill.position.set(w.x, 0, w.z); mill.rotation.y = rotY;
     worldGroup.add(mill);
     spinners.push({ mesh: hub, axis: 'z', speed: -1.1 });
   }
@@ -468,7 +479,7 @@ function buildSnowScenery(worldGroup, course, trackPoints, getSurfaceType, obsta
     const mesh = createSnowmanMesh(scale, scarfPalette[smCount % scarfPalette.length]);
     mesh.position.set(wx, 0, wz); mesh.rotation.y = faceAngle;
     worldGroup.add(mesh);
-    obstacles.push({ x: wx, z: wz, radius: 1.72 * scale, mesh, hitTimer: 0, type: 'snowman' });
+    obstacles.push({ shape: 'circle', x: wx, z: wz, radius: 1.72 * scale, mesh, hitTimer: 0, type: 'snowman' });
     smCount++;
   };
 
@@ -667,6 +678,7 @@ export function buildCourseRuntime(courseId, renderer) {
   const spinners = [];
   let snowPoints = null;
   let stadiumFx = null;
+  let highwayFx = null;
 
   const groundTex = new THREE.CanvasTexture(texCanvas);
   groundTex.colorSpace = THREE.SRGBColorSpace;
@@ -686,7 +698,7 @@ export function buildCourseRuntime(courseId, renderer) {
   const nextWorld = canvasToWorld(trackPoints[1].x, trackPoints[1].y);
   const startAngle = Math.atan2(-(nextWorld.x - startWorld.x), -(nextWorld.z - startWorld.z));
 
-  buildStartGate(course, startWorld, startAngle, worldGroup);
+  buildStartGate(course, startWorld, startAngle, worldGroup, obstacles);
 
   if (course.theme === 'circuit' || course.theme === 'circuit2' || course.theme === 'circuit3') {
     buildCircuitScenery(worldGroup, getSurfaceType, course.theme);
@@ -703,9 +715,21 @@ export function buildCourseRuntime(courseId, renderer) {
   } else if (course.theme === 'lake') {
     buildLakeScenery(worldGroup, getSurfaceType, spinners);
   } else if (course.theme === 'highway') {
-    buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceType);
+    highwayFx = buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceType, obstacles);
   } else if (course.theme === 'space') {
     buildSpaceScenery(worldGroup, course, trackPoints, getSurfaceType, spinners);
+  }
+
+  // 衝突時に揺れる3Dメッシュ一覧を重複なしでまとめる（2連コライダー競合＆null安全！）
+  const shakeMeshes = [];
+  const seenMesh = new Set();
+  for (const obs of obstacles) {
+    if (obs.mesh && !seenMesh.has(obs.mesh)) {
+      seenMesh.add(obs.mesh);
+      obs.mesh.userData.hitTimer = 0;
+      obs.mesh.userData.shakeAmp = obs.type === 'snowman' ? 0.36 : 0.16;
+      shakeMeshes.push(obs.mesh);
+    }
   }
 
   let sceneryClock = 0;
@@ -756,6 +780,18 @@ export function buildCourseRuntime(courseId, renderer) {
       }
     }
 
+    // サファイアハイウェイ：青黒いLED矢印電光看板の流れるアニメーション（16fps軽量更新！）
+    if (highwayFx && highwayFx.arrowBoards.length > 0) {
+      highwayFx.boardRefreshAccum += dt;
+      if (highwayFx.boardRefreshAccum >= 0.06) {
+        highwayFx.boardRefreshAccum = 0;
+        for (const b of highwayFx.arrowBoards) {
+          drawArrowBoardCanvas(b.ctx, sceneryClock, b.dir);
+          b.tex.needsUpdate = true;
+        }
+      }
+    }
+
     for (const ring of rings) {
       if (ring.cooldown > 0) ring.cooldown = Math.max(0, ring.cooldown - dt);
       if (ring.flareGroup) ring.flareGroup.rotation.z += dt * 2.8;
@@ -768,16 +804,24 @@ export function buildCourseRuntime(courseId, renderer) {
       }
     }
 
+    // 衝突オブジェクト（雪だるま・街灯・青黒電光看板）の揺れ更新
     for (const obs of obstacles) {
-      if (obs.hitTimer > 0) {
-        obs.hitTimer = Math.max(0, obs.hitTimer - dt);
-        const decay = obs.hitTimer / 0.6;
-        const wobble = Math.sin(obs.hitTimer * 40) * 0.36 * decay;
-        obs.mesh.rotation.z = wobble;
-        obs.mesh.rotation.x = wobble * 0.55;
-      } else if (obs.mesh.rotation.z !== 0) {
-        obs.mesh.rotation.z = 0;
-        obs.mesh.rotation.x = 0;
+      if (obs.hitTimer > 0 && obs.mesh) {
+        obs.mesh.userData.hitTimer = Math.max(obs.mesh.userData.hitTimer || 0, obs.hitTimer);
+        obs.hitTimer = 0;
+      }
+    }
+    for (const m of shakeMeshes) {
+      if (m.userData.hitTimer > 0) {
+        m.userData.hitTimer = Math.max(0, m.userData.hitTimer - dt);
+        const decay = m.userData.hitTimer / 0.6;
+        const amp = m.userData.shakeAmp || 0.2;
+        const wobble = Math.sin(m.userData.hitTimer * 40) * amp * decay;
+        m.rotation.z = wobble;
+        m.rotation.x = wobble * 0.5;
+      } else if (m.rotation.z !== 0) {
+        m.rotation.z = 0;
+        m.rotation.x = 0;
       }
     }
   }
@@ -812,7 +856,6 @@ export function buildCourseRuntime(courseId, renderer) {
     ctx.save();
     ctx.scale(128 / TEX_SIZE, 128 / TEX_SIZE);
 
-    // うちゅうきち：ミニマップも左(月エリア)と右(基地エリア)を色分け表示！
     if (course.theme === 'space' && course.splitX) {
       ctx.fillStyle = 'rgba(226, 232, 240, 0.16)';
       ctx.fillRect(0, 0, course.splitX, TEX_SIZE);
@@ -836,20 +879,26 @@ export function buildCourseRuntime(courseId, renderer) {
       ctx.fillStyle = '#ff1e42';
       for (const spec of course.ringSpecs) {
         const pt = trackPoints[spec.index % trackPoints.length];
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 44, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 44, 0, Math.PI * 2); ctx.fill();
       }
     }
 
-    // うちゅうきちのエアロック位置をオレンジ点で表示
     if (course.airlockIndices) {
       ctx.fillStyle = '#f97316';
       for (const idx of course.airlockIndices) {
         const pt = trackPoints[idx % trackPoints.length];
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 34, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 34, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // サファイアハイウェイの青黒LED矢印看板2基の位置を青いドットで表示！
+    if (course.arrowBoardSpecs) {
+      ctx.fillStyle = '#0ea5e9';
+      ctx.strokeStyle = '#040814';
+      ctx.lineWidth = 10;
+      for (const spec of course.arrowBoardSpecs) {
+        const pt = trackPoints[spec.index % trackPoints.length];
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
     }
 
