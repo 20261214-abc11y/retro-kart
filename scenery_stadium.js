@@ -1,8 +1,8 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.174.0/build/three.module.js';
-import { WORLD_SIZE, TEX_SIZE, canvasToWorld } from './courses_data.js?v=5';
+import { WORLD_SIZE, TEX_SIZE, canvasToWorld } from './courses_data.js?v=6';
 
 // ==========================================
-// 1. ハッピースタジアム：15秒切替・動く大型電光掲示板（サイダー広告＆赤黄画面）
+// 1. ハッピースタジアム：15秒切替・動く大型電光掲示板
 // ==========================================
 function drawFourPointStar(ctx, x, y, r, color) {
   ctx.fillStyle = color;
@@ -40,12 +40,9 @@ function drawStadiumRedYellowScreen(ctx, w, h, t) {
   ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
   for (let x = -60 + offset; x < w + 60; x += 44) {
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x + 18, 0);
-    ctx.lineTo(x - 10, h);
-    ctx.lineTo(x - 28, h);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(x, 0); ctx.lineTo(x + 18, 0);
+    ctx.lineTo(x - 10, h); ctx.lineTo(x - 28, h);
+    ctx.closePath(); ctx.fill();
   }
   ctx.restore();
 
@@ -60,14 +57,9 @@ function drawStadiumRedYellowScreen(ctx, w, h, t) {
   ctx.fillStyle = '#fde047';
   for (let x = -36 + chevronOff; x < w + 36; x += 36) {
     ctx.beginPath();
-    ctx.moveTo(x, h / 2 - 10);
-    ctx.lineTo(x + 12, h / 2);
-    ctx.lineTo(x, h / 2 + 10);
-    ctx.lineTo(x + 8, h / 2 + 10);
-    ctx.lineTo(x + 20, h / 2);
-    ctx.lineTo(x + 8, h / 2 - 10);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(x, h / 2 - 10); ctx.lineTo(x + 12, h / 2); ctx.lineTo(x, h / 2 + 10);
+    ctx.lineTo(x + 8, h / 2 + 10); ctx.lineTo(x + 20, h / 2); ctx.lineTo(x + 8, h / 2 - 10);
+    ctx.closePath(); ctx.fill();
   }
 
   const s1 = 7 + Math.sin(t * 6) * 2.5;
@@ -76,7 +68,6 @@ function drawStadiumRedYellowScreen(ctx, w, h, t) {
   drawFourPointStar(ctx, w - 26, 24, s2, '#ef4444');
   drawFourPointStar(ctx, 26, h - 24, s2, '#ef4444');
   drawFourPointStar(ctx, w - 26, h - 24, s1, '#ef4444');
-
   drawLedBorder(ctx, w, h, t, '#ffffff', '#ef4444');
 }
 
@@ -95,11 +86,8 @@ function drawCiderAdScreen(ctx, w, h, t) {
   for (let i = 0; i < 10; i++) {
     ctx.rotate((Math.PI * 2) / 10);
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(-14, -180);
-    ctx.lineTo(14, -180);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(0, 0); ctx.lineTo(-14, -180); ctx.lineTo(14, -180);
+    ctx.closePath(); ctx.fill();
   }
   ctx.restore();
 
@@ -111,17 +99,12 @@ function drawCiderAdScreen(ctx, w, h, t) {
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
     ctx.lineWidth = 1.4;
     ctx.fillStyle = 'rgba(224, 242, 254, 0.35)';
-    ctx.beginPath();
-    ctx.arc(bx, by, br, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(bx - br * 0.32, by - br * 0.32, Math.max(0.8, br * 0.25), 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(bx - br * 0.32, by - br * 0.32, Math.max(0.8, br * 0.25), 0, Math.PI * 2); ctx.fill();
   }
 
-  // 左：サイダー瓶アイコン
+  // 左：サイダー瓶
   ctx.save();
   ctx.translate(82, 72 + Math.sin(t * 4.2) * 3.5);
   ctx.rotate(Math.sin(t * 3.0) * 0.11 - 0.08);
@@ -129,70 +112,43 @@ function drawCiderAdScreen(ctx, w, h, t) {
   ctx.strokeStyle = '#0369a1';
   ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.moveTo(-7, -44);
-  ctx.lineTo(7, -44);
-  ctx.lineTo(8, -26);
-  ctx.quadraticCurveTo(18, -18, 18, -4);
-  ctx.lineTo(18, 36);
-  ctx.quadraticCurveTo(18, 42, 12, 42);
-  ctx.lineTo(-12, 42);
-  ctx.quadraticCurveTo(-18, 42, -18, 36);
-  ctx.lineTo(-18, -4);
+  ctx.moveTo(-7, -44); ctx.lineTo(7, -44); ctx.lineTo(8, -26);
+  ctx.quadraticCurveTo(18, -18, 18, -4); ctx.lineTo(18, 36);
+  ctx.quadraticCurveTo(18, 42, 12, 42); ctx.lineTo(-12, 42);
+  ctx.quadraticCurveTo(-18, 42, -18, 36); ctx.lineTo(-18, -4);
   ctx.quadraticCurveTo(-18, -18, -8, -26);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  ctx.closePath(); ctx.fill(); ctx.stroke();
 
   ctx.fillStyle = '#0ea5e9';
   ctx.beginPath();
   ctx.moveTo(-15, -6 + Math.sin(t * 6) * 2);
   ctx.quadraticCurveTo(0, -10 - Math.sin(t * 6) * 2, 15, -6 + Math.sin(t * 6) * 2);
-  ctx.lineTo(15, 36);
-  ctx.quadraticCurveTo(15, 39, 11, 39);
-  ctx.lineTo(-11, 39);
-  ctx.quadraticCurveTo(-15, 39, -15, 36);
-  ctx.closePath();
-  ctx.fill();
+  ctx.lineTo(15, 36); ctx.quadraticCurveTo(15, 39, 11, 39);
+  ctx.lineTo(-11, 39); ctx.quadraticCurveTo(-15, 39, -15, 36);
+  ctx.closePath(); ctx.fill();
 
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(-15, 6, 30, 19);
-  ctx.fillStyle = '#0284c7';
-  ctx.fillRect(-15, 6, 30, 3);
-  ctx.fillRect(-15, 22, 30, 3);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(-15, 6, 30, 19);
+  ctx.fillStyle = '#0284c7'; ctx.fillRect(-15, 6, 30, 3); ctx.fillRect(-15, 22, 30, 3);
   drawFourPointStar(ctx, 0, 15.5, 6.2, '#38bdf8');
-
-  ctx.fillStyle = '#e2e8f0';
-  ctx.fillRect(-8, -48, 16, 6);
-  ctx.fillStyle = '#0284c7';
-  ctx.fillRect(-8, -48, 16, 2.5);
-  ctx.fillStyle = 'rgba(255,255,255,0.65)';
-  ctx.fillRect(-12, -10, 4, 42);
+  ctx.fillStyle = '#e2e8f0'; ctx.fillRect(-8, -48, 16, 6);
+  ctx.fillStyle = '#0284c7'; ctx.fillRect(-8, -48, 16, 2.5);
+  ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.fillRect(-12, -10, 4, 42);
   ctx.restore();
 
-  // 右：氷＆レモン入りサイダーグラスアイコン
+  // 右：氷＆レモンのサイダーグラス
   ctx.save();
   ctx.translate(174, 76 + Math.cos(t * 4.2) * 3.0);
   ctx.rotate(Math.cos(t * 3.0) * 0.06 + 0.04);
 
   ctx.save();
   ctx.translate(22, -26);
-  ctx.fillStyle = '#facc15';
-  ctx.beginPath();
-  ctx.arc(0, 0, 15, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#fef9c3';
-  ctx.beginPath();
-  ctx.arc(0, 0, 12.2, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fef9c3'; ctx.beginPath(); ctx.arc(0, 0, 12.2, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#fde047';
   for (let s = 0; s < 6; s++) {
     const a0 = (s / 6) * Math.PI * 2 + 0.12;
     const a1 = ((s + 1) / 6) * Math.PI * 2 - 0.12;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.arc(0, 0, 10.5, a0, a1);
-    ctx.closePath();
-    ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 10.5, a0, a1); ctx.closePath(); ctx.fill();
   }
   ctx.restore();
 
@@ -200,43 +156,22 @@ function drawCiderAdScreen(ctx, w, h, t) {
   ctx.strokeStyle = '#0369a1';
   ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.moveTo(-22, -28);
-  ctx.lineTo(22, -28);
-  ctx.lineTo(17, 36);
-  ctx.lineTo(-17, 36);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  ctx.moveTo(-22, -28); ctx.lineTo(22, -28); ctx.lineTo(17, 36); ctx.lineTo(-17, 36);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
 
   ctx.fillStyle = '#38bdf8';
   ctx.beginPath();
-  ctx.moveTo(-19, -15);
-  ctx.lineTo(19, -15);
-  ctx.lineTo(15, 33);
-  ctx.lineTo(-15, 33);
-  ctx.closePath();
-  ctx.fill();
+  ctx.moveTo(-19, -15); ctx.lineTo(19, -15); ctx.lineTo(15, 33); ctx.lineTo(-15, 33);
+  ctx.closePath(); ctx.fill();
 
   const iceBob = Math.sin(t * 5) * 2;
-  ctx.save();
-  ctx.translate(-6, -4 + iceBob);
-  ctx.rotate(-0.22);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
-  ctx.strokeStyle = '#bae6fd';
-  ctx.lineWidth = 1.5;
-  ctx.fillRect(-7, -7, 14, 14);
-  ctx.strokeRect(-7, -7, 14, 14);
-  ctx.restore();
+  ctx.save(); ctx.translate(-6, -4 + iceBob); ctx.rotate(-0.22);
+  ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.5;
+  ctx.fillRect(-7, -7, 14, 14); ctx.strokeRect(-7, -7, 14, 14); ctx.restore();
 
-  ctx.save();
-  ctx.translate(7, 8 - iceBob);
-  ctx.rotate(0.28);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-  ctx.strokeStyle = '#bae6fd';
-  ctx.lineWidth = 1.5;
-  ctx.fillRect(-6, -6, 12, 12);
-  ctx.strokeRect(-6, -6, 12, 12);
-  ctx.restore();
+  ctx.save(); ctx.translate(7, 8 - iceBob); ctx.rotate(0.28);
+  ctx.fillStyle = 'rgba(255,255,255,0.78)'; ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.5;
+  ctx.fillRect(-6, -6, 12, 12); ctx.strokeRect(-6, -6, 12, 12); ctx.restore();
 
   for (let b = 0; b < 5; b++) {
     const prog = (t * 2.2 + b * 0.21) % 1;
@@ -244,9 +179,7 @@ function drawCiderAdScreen(ctx, w, h, t) {
     const sy = -24 - prog * 24;
     const sr = (1 - prog * 0.5) * 4.2;
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.beginPath();
-    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 
@@ -256,7 +189,6 @@ function drawCiderAdScreen(ctx, w, h, t) {
   drawFourPointStar(ctx, 130, 26, sp2, '#fef08a');
   drawFourPointStar(ctx, 226, 38, sp1, '#ffffff');
   drawFourPointStar(ctx, 128, 100, sp2, '#ffffff');
-
   drawLedBorder(ctx, w, h, t, '#ffffff', '#0284c7');
 }
 
@@ -314,10 +246,7 @@ export function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, r
       [-edge, 2.1, d, Math.PI / 2], [edge, 2.1, d, Math.PI / 2],
     ]) {
       const m = new THREE.Mesh(wallGeo, wc % 2 === 0 ? wallMatA : wallMatB);
-      m.position.set(bx, by, bz);
-      m.rotation.y = ry;
-      worldGroup.add(m);
-      wc++;
+      m.position.set(bx, by, bz); m.rotation.y = ry; worldGroup.add(m); wc++;
     }
   }
 
@@ -340,8 +269,7 @@ export function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, r
     [0, -topDist, span, 2], [0, topDist, span, 2], [-topDist, 0, 2, span], [topDist, 0, 2, span],
   ]) {
     const band = new THREE.Mesh(new THREE.BoxGeometry(sx, 2.2, sz), roofBandMat);
-    band.position.set(x, 24, z);
-    worldGroup.add(band);
+    band.position.set(x, 24, z); worldGroup.add(band);
   }
 
   const crowdCount = 600;
@@ -365,15 +293,10 @@ export function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, r
     else if (side === 1) { x = along; z = dist; }
     else if (side === 2) { x = -dist; z = along; }
     else { x = dist; z = along; }
-    crowdPos[i * 3] = x;
-    crowdPos[i * 3 + 1] = y;
-    crowdPos[i * 3 + 2] = z;
-    crowdBaseY[i] = y;
-    crowdPhase[i] = Math.random() * Math.PI * 2;
+    crowdPos[i * 3] = x; crowdPos[i * 3 + 1] = y; crowdPos[i * 3 + 2] = z;
+    crowdBaseY[i] = y; crowdPhase[i] = Math.random() * Math.PI * 2;
     const col = palette[i % palette.length];
-    crowdCols[i * 3] = col.r;
-    crowdCols[i * 3 + 1] = col.g;
-    crowdCols[i * 3 + 2] = col.b;
+    crowdCols[i * 3] = col.r; crowdCols[i * 3 + 1] = col.g; crowdCols[i * 3 + 2] = col.b;
   }
   const crowdGeo = new THREE.BufferGeometry();
   crowdGeo.setAttribute('position', new THREE.BufferAttribute(crowdPos, 3));
@@ -389,14 +312,11 @@ export function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, r
     const tower = new THREE.Group();
     const pole = new THREE.Mesh(poleGeo, poleMat); pole.position.y = 28;
     const head = new THREE.Mesh(lightBoxGeo, lightGlowMat); head.position.y = 55; head.lookAt(0, 0, 0);
-    tower.add(pole, head);
-    tower.position.set(cx, 0, cz);
-    worldGroup.add(tower);
+    tower.add(pole, head); tower.position.set(cx, 0, cz); worldGroup.add(tower);
   }
 
   const boardCanvas = document.createElement('canvas');
-  boardCanvas.width = 256;
-  boardCanvas.height = 128;
+  boardCanvas.width = 256; boardCanvas.height = 128;
   const boardCtx = boardCanvas.getContext('2d');
   drawStadiumBillboard(boardCtx, 0);
   const boardTex = new THREE.CanvasTexture(boardCanvas);
@@ -408,9 +328,7 @@ export function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, r
     const frame = new THREE.Mesh(new THREE.BoxGeometry(76, 28, 4), boardFrameMat);
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(68, 22), boardScreenMat);
     screen.position.z = 2.18;
-    board.add(frame, screen);
-    board.position.set(0, 38, bz);
-    board.rotation.y = rotY;
+    board.add(frame, screen); board.position.set(0, 38, bz); board.rotation.y = rotY;
     worldGroup.add(board);
   }
 
@@ -425,9 +343,7 @@ export function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, r
     confPos[i * 3 + 1] = 8 + Math.random() * 50;
     confPos[i * 3 + 2] = (Math.random() - 0.5) * WORLD_SIZE;
     const col = palette[i % palette.length];
-    confCols[i * 3] = col.r;
-    confCols[i * 3 + 1] = col.g;
-    confCols[i * 3 + 2] = col.b;
+    confCols[i * 3] = col.r; confCols[i * 3 + 1] = col.g; confCols[i * 3 + 2] = col.b;
   }
   const confGeo = new THREE.BufferGeometry();
   confGeo.setAttribute('position', new THREE.BufferAttribute(confPos, 3));
@@ -453,8 +369,7 @@ export function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, r
       const lp = new THREE.Mesh(sideGeo, sideMat); lp.position.set(-11.2, 2.2, -6.2);
       const rp = new THREE.Mesh(sideGeo, sideMat); rp.position.set(11.2, 2.2, -6.2);
       rampGroup.add(slope, stripe, lp, rp);
-      rampGroup.position.set(pA.x, 0, pA.z);
-      rampGroup.rotation.y = padAngle;
+      rampGroup.position.set(pA.x, 0, pA.z); rampGroup.rotation.y = padAngle;
       worldGroup.add(rampGroup);
 
       jumpPads.push({
@@ -484,8 +399,7 @@ export function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, r
         flareGroup.add(fl);
       }
       ringGroup.add(outerRing, innerRing, flareGroup);
-      ringGroup.position.set(pA.x, spec.height, pA.z);
-      ringGroup.rotation.y = ringAngle;
+      ringGroup.position.set(pA.x, spec.height, pA.z); ringGroup.rotation.y = ringAngle;
       worldGroup.add(ringGroup);
 
       rings.push({
@@ -499,16 +413,86 @@ export function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, r
 }
 
 // ==========================================
-// 3. サファイアハイウェイ：曇り空・高層ビル群・高速街灯・案内ゲート！
+// 3. サファイアハイウェイ：青黒いLED矢印電光看板の描画（動く青い矢印！）
+// ==========================================
+export function drawArrowBoardCanvas(ctx, t, dir = 'left') {
+  const w = ctx.canvas.width;
+  const h = ctx.canvas.height;
+
+  // 周囲は真っ黒〜濃紺黒のLEDパネル
+  ctx.fillStyle = '#040814';
+  ctx.fillRect(0, 0, w, h);
+
+  // うっすら見える暗いLEDマトリクス格子
+  ctx.fillStyle = '#0b152a';
+  for (let y = 6; y < h; y += 8) {
+    for (let x = 6; x < w; x += 8) {
+      ctx.fillRect(x, y, 3, 3);
+    }
+  }
+
+  // 外枠の濃い青いネオンフレーム
+  ctx.strokeStyle = '#1e40af';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, w - 8, h - 8);
+
+  // 3連の青い光るLED矢印（流れるように順番に強く発光！）
+  const activeStep = Math.floor(t * 5.2) % 4; // 0, 1, 2, 3
+  const xs = dir === 'left' ? [146, 96, 46] : [46, 96, 146];
+  const sign = dir === 'left' ? -1 : 1;
+
+  for (let i = 0; i < 3; i++) {
+    const isLit = (activeStep === i) || (activeStep === 3);
+    const cx = xs[i];
+    const cy = h / 2;
+
+    // 矢印の光彩（外側ブルー → 中心シアン白）
+    ctx.save();
+    ctx.fillStyle = isLit ? '#0ea5e9' : '#0c2754';
+    ctx.beginPath();
+    ctx.moveTo(cx + sign * 18, cy);
+    ctx.lineTo(cx - sign * 8, cy - 28);
+    ctx.lineTo(cx - sign * 22, cy - 28);
+    ctx.lineTo(cx + sign * 4, cy);
+    ctx.lineTo(cx - sign * 22, cy + 28);
+    ctx.lineTo(cx - sign * 8, cy + 28);
+    ctx.closePath();
+    ctx.fill();
+
+    if (isLit) {
+      ctx.fillStyle = '#7dd3fc';
+      ctx.beginPath();
+      ctx.moveTo(cx + sign * 13, cy);
+      ctx.lineTo(cx - sign * 9, cy - 22);
+      ctx.lineTo(cx - sign * 16, cy - 22);
+      ctx.lineTo(cx + sign * 6, cy);
+      ctx.lineTo(cx - sign * 16, cy + 22);
+      ctx.lineTo(cx - sign * 9, cy + 22);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 四隅の青いLED点滅ランプ
+  const cornerOn = Math.floor(t * 4) % 2 === 0;
+  ctx.fillStyle = cornerOn ? '#38bdf8' : '#172554';
+  for (const [bx, by] of [[12, 12], [w - 12, 12], [12, h - 12], [w - 12, h - 12]]) {
+    ctx.beginPath();
+    ctx.arc(bx, by, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ==========================================
+// 4. サファイアハイウェイ3D風景＆全オブジェクト当たり判定！
 // ==========================================
 function createSkyscraperTexture() {
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 256;
+  c.width = 128; c.height = 256;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#334155';
   ctx.fillRect(0, 0, 128, 256);
-
   for (let y = 10; y < 246; y += 16) {
     for (let x = 10; x < 118; x += 18) {
       const lit = ((x * 7 + y * 13) % 5) !== 0;
@@ -521,10 +505,10 @@ function createSkyscraperTexture() {
   return tex;
 }
 
-export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceType) {
+export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceType, obstacles) {
   const edge = WORLD_SIZE / 2 - 11;
 
-  // 1) 外周の高速道路遮音壁（クールグレー＋サファイアライン）
+  // 1) 外周の遮音壁
   const wallGeo = new THREE.BoxGeometry(12, 5.2, 2.2);
   const wallMat = new THREE.MeshLambertMaterial({ color: '#475569' });
   const stripeGeo = new THREE.BoxGeometry(12, 0.9, 2.4);
@@ -533,18 +517,16 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
     for (const [bx, bz, ry] of [
       [d, -edge, 0], [d, edge, 0], [-edge, d, Math.PI / 2], [edge, d, Math.PI / 2],
     ]) {
-      const w = new THREE.Mesh(wallGeo, wallMat);
-      w.position.set(bx, 2.6, bz); w.rotation.y = ry;
-      const st = new THREE.Mesh(stripeGeo, stripeMat);
-      st.position.set(bx, 4.4, bz); st.rotation.y = ry;
+      const w = new THREE.Mesh(wallGeo, wallMat); w.position.set(bx, 2.6, bz); w.rotation.y = ry;
+      const st = new THREE.Mesh(stripeGeo, stripeMat); st.position.set(bx, 4.4, bz); st.rotation.y = ry;
       worldGroup.add(w, st);
     }
   }
 
-  // 2) 高速道路沿いの街灯（キノピオハイウェイ風の爽快リズム感！）
+  // 2) 高速道路沿いの街灯（すべて当たり判定つき！）
   const n = trackPoints.length;
   const halfRoadW = (course.roadWidth / 2) * (WORLD_SIZE / TEX_SIZE) + 2.6;
-  const poleGeo = new THREE.CylinderGeometry(0.24, 0.3, 10.5, 6);
+  const poleGeo = new THREE.CylinderGeometry(0.26, 0.34, 10.5, 6);
   const poleMat = new THREE.MeshLambertMaterial({ color: '#cbd5e1' });
   const armGeo = new THREE.BoxGeometry(2.6, 0.28, 0.28);
   const lampGeo = new THREE.BoxGeometry(1.4, 0.4, 0.8);
@@ -564,6 +546,7 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
       const lx = p0.x + rx * halfRoadW * side;
       const lz = p0.z + rz * halfRoadW * side;
       if (getSurfaceType(lx, lz) !== 'grass') continue;
+
       const lamp = new THREE.Group();
       const p = new THREE.Mesh(poleGeo, poleMat); p.position.y = 5.25;
       const a = new THREE.Mesh(armGeo, poleMat); a.position.set(-side * 1.2, 10.2, 0);
@@ -572,10 +555,20 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
       lamp.position.set(lx, 0, lz);
       lamp.rotation.y = ang;
       worldGroup.add(lamp);
+
+      obstacles.push({
+        shape: 'circle',
+        x: lx,
+        z: lz,
+        radius: 0.9,
+        mesh: lamp,
+        hitTimer: 0,
+        type: 'metal',
+      });
     }
   }
 
-  // 3) サファイアブルーの高速道路案内アーチ看板（3か所）
+  // 3) サファイアブルーの高速案内アーチ看板（左右の鉄骨柱6本すべて当たり判定つき！）
   const gantryMat = new THREE.MeshLambertMaterial({ color: '#94a3b8' });
   const signBlueMat = new THREE.MeshLambertMaterial({ color: '#1d4ed8' });
   const signAccentMat = new THREE.MeshBasicMaterial({ color: '#e0f2fe' });
@@ -586,8 +579,8 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
     const p1 = canvasToWorld(trackPoints[(idx + 1) % n].x, trackPoints[(idx + 1) % n].y);
     const gAng = Math.atan2(-(p1.x - p0.x), -(p1.z - p0.z));
     const arch = new THREE.Group();
-    const lp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 14.5, 1.1), gantryMat); lp.position.set(-span, 7.25, 0);
-    const rp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 14.5, 1.1), gantryMat); rp.position.set(span, 7.25, 0);
+    const lp = new THREE.Mesh(new THREE.BoxGeometry(1.3, 14.5, 1.3), gantryMat); lp.position.set(-span, 7.25, 0);
+    const rp = new THREE.Mesh(new THREE.BoxGeometry(1.3, 14.5, 1.3), gantryMat); rp.position.set(span, 7.25, 0);
     const beam = new THREE.Mesh(new THREE.BoxGeometry(span * 2 + 2, 1.0, 1.0), gantryMat); beam.position.set(0, 13.8, 0);
     const sign = new THREE.Mesh(new THREE.BoxGeometry(span * 1.35, 4.4, 1.3), signBlueMat); sign.position.set(0, 13.6, 0);
     const bar = new THREE.Mesh(new THREE.BoxGeometry(span * 1.15, 0.7, 1.45), signAccentMat); bar.position.set(0, 12.6, 0);
@@ -595,19 +588,117 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
     arch.position.set(p0.x, 0, p0.z);
     arch.rotation.y = gAng;
     worldGroup.add(arch);
+
+    // 回転後の左右柱の正確なワールド座標を計算して当たり判定登録！
+    const cosA = Math.cos(gAng);
+    const sinA = Math.sin(gAng);
+    obstacles.push({
+      shape: 'circle',
+      x: p0.x - span * cosA,
+      z: p0.z + span * sinA,
+      radius: 1.35,
+      mesh: null,
+      hitTimer: 0,
+      type: 'metal',
+    });
+    obstacles.push({
+      shape: 'circle',
+      x: p0.x + span * cosA,
+      z: p0.z - span * sinA,
+      radius: 1.35,
+      mesh: null,
+      hitTimer: 0,
+      type: 'metal',
+    });
   }
 
-  // 4) 都会の高層ビル群（摩天楼！外周360度＋コース内街区）
+  // 4) コース内の「青黒いLED矢印電光看板」×2基（動く青い矢印＆2連コライダー当たり判定！）
+  const arrowBoards = [];
+  if (course.arrowBoardSpecs) {
+    const darkMetalMat = new THREE.MeshLambertMaterial({ color: '#090d16' });
+    const standMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
+    const baseMat = new THREE.MeshLambertMaterial({ color: '#0f172a' });
+    const roadHalfWorld = (course.roadWidth / 2) * (WORLD_SIZE / TEX_SIZE);
+    const boardOffset = roadHalfWorld - 2.6; // コース内の道路端ギリギリ内側に配置！
+
+    for (const spec of course.arrowBoardSpecs) {
+      const idx = spec.index % n;
+      const p0 = canvasToWorld(trackPoints[idx].x, trackPoints[idx].y);
+      const p1 = canvasToWorld(trackPoints[(idx + 1) % n].x, trackPoints[(idx + 1) % n].y);
+      const dx = p1.x - p0.x;
+      const dz = p1.z - p0.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const rx = -dz / len;
+      const rz = dx / len;
+      const courseAng = Math.atan2(-dx, -dz);
+
+      const bx = p0.x + rx * boardOffset * spec.side;
+      const bz = p0.z + rz * boardOffset * spec.side;
+      // 走ってくるドライバーから見やすい角度（わずかに内側向き）
+      const boardAng = courseAng + spec.side * 0.24;
+
+      const c = document.createElement('canvas');
+      c.width = 192;
+      c.height = 96;
+      const bCtx = c.getContext('2d');
+      drawArrowBoardCanvas(bCtx, 0, spec.dir);
+      const bTex = new THREE.CanvasTexture(c);
+      bTex.colorSpace = THREE.SRGBColorSpace;
+      const ledMat = new THREE.MeshBasicMaterial({ map: bTex });
+
+      const boardGroup = new THREE.Group();
+      // 重厚な黒土台＆2本脚
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.7, 1.8), baseMat);
+      foot.position.y = 0.35;
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 3.0, 0.65), standMat);
+      legL.position.set(-2.2, 1.7, 0);
+      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.65, 3.0, 0.65), standMat);
+      legR.position.set(2.2, 1.7, 0);
+
+      // 黒い電光パネル本体＋前後の青い矢印LED画面
+      const casing = new THREE.Mesh(new THREE.BoxGeometry(7.6, 4.2, 0.9), darkMetalMat);
+      casing.position.y = 4.6;
+      const screenFront = new THREE.Mesh(new THREE.PlaneGeometry(7.1, 3.7), ledMat);
+      screenFront.position.set(0, 4.6, 0.48);
+      const screenBack = new THREE.Mesh(new THREE.PlaneGeometry(7.1, 3.7), ledMat);
+      screenBack.position.set(0, 4.6, -0.48);
+      screenBack.rotation.y = Math.PI;
+
+      boardGroup.add(foot, legL, legR, casing, screenFront, screenBack);
+      boardGroup.position.set(bx, 0, bz);
+      boardGroup.rotation.y = boardAng;
+      worldGroup.add(boardGroup);
+
+      arrowBoards.push({ ctx: bCtx, tex: bTex, dir: spec.dir });
+
+      // 看板の横幅7.6ユニットを完全にカバーする2連コライダー（端を擦ってもすり抜けゼロ！）
+      const cosB = Math.cos(boardAng);
+      const sinB = Math.sin(boardAng);
+      for (const localX of [-1.85, 1.85]) {
+        obstacles.push({
+          shape: 'circle',
+          x: bx + localX * cosB,
+          z: bz - localX * sinB,
+          radius: 1.85,
+          mesh: boardGroup,
+          hitTimer: 0,
+          type: 'electric_sign',
+        });
+      }
+    }
+  }
+
+  // 5) 都会の高層ビル群（外周360度の摩天楼＋コース内街区の中層ビルにAABB当たり判定！）
   const bTex = createSkyscraperTexture();
-  const bMatBlue = new THREE.MeshLambertMaterial({ map: bTex, color: '#93c5fd' });
-  const bMatSlate = new THREE.MeshLambertMaterial({ map: bTex, color: '#cbd5e1' });
-  const bMatDark = new THREE.MeshLambertMaterial({ map: bTex, color: '#64748b' });
-  const bMats = [bMatBlue, bMatSlate, bMatDark];
+  const bMats = [
+    new THREE.MeshLambertMaterial({ map: bTex, color: '#93c5fd' }),
+    new THREE.MeshLambertMaterial({ map: bTex, color: '#cbd5e1' }),
+    new THREE.MeshLambertMaterial({ map: bTex, color: '#64748b' }),
+  ];
   const roofMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
   const beaconMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', fog: false });
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
 
-  // 外周360度の超高層ビルスカイライン（48棟！）
   for (let i = 0; i < 48; i++) {
     const a = (i / 48) * Math.PI * 2;
     const dist = 205 + (i % 4) * 18;
@@ -628,7 +719,7 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
     }
   }
 
-  // コース内側の街区にも中層ビルを安全に配置
+  // コース内街区の中層ビル（四角形AABBの壁ぴったり当たり判定を登録！）
   for (let i = 0; i < 36; i++) {
     const rx = (Math.sin(i * 37.13) * 43758.5453) % 1;
     const rz = (Math.sin(i * 71.89) * 43758.5453) % 1;
@@ -647,10 +738,21 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
       mb.scale.set(bw, bh, bw);
       mb.position.set(wx, bh / 2, wz);
       worldGroup.add(mb);
+
+      obstacles.push({
+        shape: 'box',
+        x: wx,
+        z: wz,
+        halfW: bw / 2,
+        halfD: bw / 2,
+        mesh: null,
+        hitTimer: 0,
+        type: 'building',
+      });
     }
   }
 
-  // 5) 曇り空の灰白い雲
+  // 6) 曇り空の灰白い雲
   const cloudMat = new THREE.MeshBasicMaterial({ color: '#cbd5e1' });
   const puffGeo = new THREE.SphereGeometry(11, 8, 8);
   for (let i = 0; i < 16; i++) {
@@ -663,36 +765,29 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
     cl.position.set(Math.cos(a) * 190, 74 + (i % 3) * 10, Math.sin(a) * 190);
     worldGroup.add(cl);
   }
+
+  return { arrowBoards, boardRefreshAccum: 0 };
 }
 
 // ==========================================
-// 4. うちゅうきち：宇宙基地エリア＆月エリア＆青い地球＆エアロック！
+// 5. うちゅうきち：宇宙基地エリア＆月エリア＆青い地球＆エアロック
 // ==========================================
 function createEarthTexture() {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 128;
+  c.width = 256; c.height = 128;
   const ctx = c.getContext('2d');
-  // 鮮やかな青い海
-  ctx.fillStyle = '#0284c7';
-  ctx.fillRect(0, 0, 256, 128);
-  // 緑の大陸シルエット
+  ctx.fillStyle = '#0284c7'; ctx.fillRect(0, 0, 256, 128);
   ctx.fillStyle = '#22c55e';
   for (const [x, y, rx, ry] of [
     [52, 54, 28, 18], [128, 46, 36, 22], [202, 62, 26, 20], [160, 92, 22, 12], [75, 88, 18, 14],
   ]) {
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, 0.25, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0.25, 0, Math.PI * 2); ctx.fill();
   }
-  // 白く渦巻く大気の雲
   ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
   for (let i = 0; i < 18; i++) {
     const cx = (i * 43) % 240 + 8;
     const cy = 14 + (i * 19) % 100;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, 18 + (i % 4) * 6, 4.5, -0.15, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx, cy, 18 + (i % 4) * 6, 4.5, -0.15, 0, Math.PI * 2); ctx.fill();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -704,7 +799,6 @@ export function buildSpaceScenery(worldGroup, course, trackPoints, getSurfaceTyp
   const edge = WORLD_SIZE / 2 - 11;
   const n = trackPoints.length;
 
-  // 1) 外周壁：右側＝メタリック基地ウォール / 左側＝月面岩壁
   const baseWallGeo = new THREE.BoxGeometry(10, 6.0, 3.0);
   const baseWallMat = new THREE.MeshLambertMaterial({ color: '#334155' });
   const neonTrimMat = new THREE.MeshBasicMaterial({ color: '#06b6d4' });
@@ -716,21 +810,16 @@ export function buildSpaceScenery(worldGroup, course, trackPoints, getSurfaceTyp
       [d, -edge, 0], [d, edge, 0], [-edge, d, Math.PI / 2], [edge, d, Math.PI / 2],
     ]) {
       if (bx >= splitWorldX) {
-        const w = new THREE.Mesh(baseWallGeo, baseWallMat);
-        w.position.set(bx, 3.0, bz); w.rotation.y = ry;
-        const trim = new THREE.Mesh(new THREE.BoxGeometry(10, 0.7, 3.2), neonTrimMat);
-        trim.position.set(bx, 5.2, bz); trim.rotation.y = ry;
+        const w = new THREE.Mesh(baseWallGeo, baseWallMat); w.position.set(bx, 3.0, bz); w.rotation.y = ry;
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(10, 0.7, 3.2), neonTrimMat); trim.position.set(bx, 5.2, bz); trim.rotation.y = ry;
         worldGroup.add(w, trim);
       } else {
-        const r = new THREE.Mesh(moonRockGeo, moonRockMat);
-        r.position.set(bx, 3.0, bz);
-        r.scale.set(1.2, 1.15, 1.2);
+        const r = new THREE.Mesh(moonRockGeo, moonRockMat); r.position.set(bx, 3.0, bz); r.scale.set(1.2, 1.15, 1.2);
         worldGroup.add(r);
       }
     }
   }
 
-  // 2) 基地⇔月面の境目：巨大なSFエアロックゲート×2基！
   const halfSpan = (course.roadWidth / 2) * (WORLD_SIZE / TEX_SIZE) + 2.2;
   const airMetal = new THREE.MeshLambertMaterial({ color: '#475569' });
   const airCyan = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
@@ -741,7 +830,6 @@ export function buildSpaceScenery(worldGroup, course, trackPoints, getSurfaceTyp
       const p0 = canvasToWorld(trackPoints[idx % n].x, trackPoints[idx % n].y);
       const p1 = canvasToWorld(trackPoints[(idx + 1) % n].x, trackPoints[(idx + 1) % n].y);
       const ang = Math.atan2(-(p1.x - p0.x), -(p1.z - p0.z));
-
       const gate = new THREE.Group();
       const lp = new THREE.Mesh(new THREE.BoxGeometry(3.2, 16, 4.5), airMetal); lp.position.set(-halfSpan, 8, 0);
       const rp = new THREE.Mesh(new THREE.BoxGeometry(3.2, 16, 4.5), airMetal); rp.position.set(halfSpan, 8, 0);
@@ -750,13 +838,11 @@ export function buildSpaceScenery(worldGroup, course, trackPoints, getSurfaceTyp
       const glowL = new THREE.Mesh(new THREE.BoxGeometry(0.8, 12.5, 4.8), airOrange); glowL.position.set(-halfSpan + 1.4, 6.5, 0);
       const glowR = new THREE.Mesh(new THREE.BoxGeometry(0.8, 12.5, 4.8), airOrange); glowR.position.set(halfSpan - 1.4, 6.5, 0);
       gate.add(lp, rp, top, glowTop, glowL, glowR);
-      gate.position.set(p0.x, 0, p0.z);
-      gate.rotation.y = ang;
+      gate.position.set(p0.x, 0, p0.z); gate.rotation.y = ang;
       worldGroup.add(gate);
     }
   }
 
-  // 3) 内部オブジェクト：右側＝宇宙基地ドーム＆回転レーダー / 左側＝月面岩＆ソーラーパネル！
   const domeGeo = new THREE.SphereGeometry(7.5, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
   const domeMat = new THREE.MeshLambertMaterial({ color: '#e2e8f0' });
   const dishGeo = new THREE.ConeGeometry(3.0, 1.6, 10);
@@ -776,56 +862,36 @@ export function buildSpaceScenery(worldGroup, course, trackPoints, getSurfaceTyp
       getSurfaceType(wx, wz - 8) === 'grass'
     ) {
       if (wx >= splitWorldX + 6) {
-        // 宇宙基地エリア：基地ドーム＆回転SFレーダー＆発光タワー
         if (i % 3 === 0) {
           const dome = new THREE.Group();
           const d = new THREE.Mesh(domeGeo, domeMat);
           const ring = new THREE.Mesh(new THREE.TorusGeometry(7.6, 0.35, 6, 20), airCyan);
           ring.rotation.x = Math.PI / 2; ring.position.y = 0.6;
-          dome.add(d, ring);
-          dome.position.set(wx, 0, wz);
-          worldGroup.add(dome);
+          dome.add(d, ring); dome.position.set(wx, 0, wz); worldGroup.add(dome);
         } else {
           const radar = new THREE.Group();
-          const base = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 8, 8), airMetal);
-          base.position.y = 4;
-          const head = new THREE.Group();
-          head.position.y = 9.2;
-          const dish = new THREE.Mesh(dishGeo, dishMat);
-          dish.rotation.x = Math.PI * 0.35;
-          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.6, 6, 6), airOrange);
-          tip.position.set(0, 0.6, 1.4);
-          head.add(dish, tip);
-          radar.add(base, head);
-          radar.position.set(wx, 0, wz);
-          worldGroup.add(radar);
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 8, 8), airMetal); base.position.y = 4;
+          const head = new THREE.Group(); head.position.y = 9.2;
+          const dish = new THREE.Mesh(dishGeo, dishMat); dish.rotation.x = Math.PI * 0.35;
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.6, 6, 6), airOrange); tip.position.set(0, 0.6, 1.4);
+          head.add(dish, tip); radar.add(base, head); radar.position.set(wx, 0, wz); worldGroup.add(radar);
           spinners.push({ mesh: head, axis: 'y', speed: 1.4 });
         }
       } else if (wx < splitWorldX - 6) {
-        // 月面エリア：月岩＆月面探査ソーラーパネル
         if (i % 4 === 0) {
           const solar = new THREE.Group();
-          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 4.5, 6), airMetal);
-          st.position.y = 2.25;
-          const panel = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.25, 3.6), solarMat);
-          panel.position.y = 4.6;
-          panel.rotation.x = 0.35;
-          solar.add(st, panel);
-          solar.position.set(wx, 0, wz);
-          solar.rotation.y = i;
-          worldGroup.add(solar);
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 4.5, 6), airMetal); st.position.y = 2.25;
+          const panel = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.25, 3.6), solarMat); panel.position.y = 4.6; panel.rotation.x = 0.35;
+          solar.add(st, panel); solar.position.set(wx, 0, wz); solar.rotation.y = i; worldGroup.add(solar);
         } else {
           const rock = new THREE.Mesh(moonRockGeo, moonRockMat);
           const sc = 0.55 + (i % 4) * 0.22;
-          rock.scale.set(sc * 1.2, sc * 0.85, sc);
-          rock.position.set(wx, sc * 1.8, wz);
-          worldGroup.add(rock);
+          rock.scale.set(sc * 1.2, sc * 0.85, sc); rock.position.set(wx, sc * 1.8, wz); worldGroup.add(rock);
         }
       }
     }
   }
 
-  // 4) 夜空に浮かぶ「青く美しい地球」（ゆっくり自転！）＆満天の星空（520個）
   const earthTex = createEarthTexture();
   const earth = new THREE.Mesh(
     new THREE.SphereGeometry(34, 22, 22),
@@ -835,13 +901,11 @@ export function buildSpaceScenery(worldGroup, course, trackPoints, getSurfaceTyp
   worldGroup.add(earth);
   spinners.push({ mesh: earth, axis: 'y', speed: 0.08 });
 
-  // 地球の青い大気ハロー
   const halo = new THREE.Mesh(
     new THREE.RingGeometry(34.5, 39.5, 32),
     new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.38, side: THREE.DoubleSide, fog: false })
   );
-  halo.position.copy(earth.position);
-  halo.lookAt(0, 10, 0);
+  halo.position.copy(earth.position); halo.lookAt(0, 10, 0);
   worldGroup.add(halo);
 
   const spaceStars = createStarfield(520, 0.08);
