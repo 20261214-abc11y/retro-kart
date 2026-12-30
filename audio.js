@@ -1,7 +1,8 @@
 // ==========================================
-// サウンド統括モジュール（全3BGM・観客歓声SE・全効果音）
+// サウンド統括モジュール（全4BGM・観客歓声SE・全効果音）
 // ==========================================
 import { buildStadiumBgmBuffer, buildSpaceBgmBuffer } from './audio_bgm.js?v=5';
+import { buildHighwayBgmBuffer } from './audio_highway.js?v=6';
 
 const BGM_CANDIDATES = [
   './kurayami_bgm.mp3',
@@ -19,18 +20,20 @@ let masterLimiter = null;
 let masterOutGain = null;
 let soundEnabled = true;
 
-// BGMキャッシュ＆再生状態
+// BGMキャッシュ＆再生状態（全4曲すべて超軽量1本ループ再生！）
 let bgmRawBytes = null;
 let kurayamiBuffer = null;
 let stadiumBuffer = null;
 let stadiumPromise = null;
 let spaceBuffer = null;
 let spacePromise = null;
+let highwayBuffer = null;
+let highwayPromise = null;
 let bgmSource = null;
 let bgmGain = null;
 let bgmToken = 0;
 
-// ハッピースタジアム観客歓声SE（事前焼き上げ済み超軽量1本再生）
+// ハッピースタジアム観客歓声SE
 let crowdBakedBuffer = null;
 let crowdRenderPromise = null;
 let crowdSource = null;
@@ -45,7 +48,6 @@ export function initAudio() {
       masterBus = audioCtx.createGain();
       masterBus.gain.value = 1.0;
 
-      // ポンピング歪みのない透明リミッター
       masterLimiter = audioCtx.createDynamicsCompressor();
       masterLimiter.threshold.value = -2.0;
       masterLimiter.knee.value = 8.0;
@@ -98,7 +100,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ==========================================
-// 1. BGM先読み・事前焼き上げキャッシュ
+// 1. BGM先読み・事前焼き上げキャッシュ（全4曲）
 // ==========================================
 export async function preloadBgm(statusEl) {
   for (const url of BGM_CANDIDATES) {
@@ -107,7 +109,7 @@ export async function preloadBgm(statusEl) {
       if (res.ok) {
         bgmRawBytes = await res.arrayBuffer();
         if (statusEl) {
-          statusEl.textContent = '🎵 BGM準備OK（つりばし / スタジアム / うちゅうきちSF）';
+          statusEl.textContent = '🎵 全4曲BGM準備OK（つりばし / スタジアム / ハイウェイ / 宇宙）';
           statusEl.style.color = '#15803d';
         }
         return;
@@ -115,7 +117,7 @@ export async function preloadBgm(statusEl) {
     } catch (_) {}
   }
   if (statusEl) {
-    statusEl.textContent = '🎵 内蔵BGM準備OK（ハッピースタジアム / うちゅうきちSF）';
+    statusEl.textContent = '🎵 内蔵3曲BGM準備OK（スタジアム / ハイウェイ / うちゅうきち）';
     statusEl.style.color = '#0369a1';
   }
 }
@@ -146,13 +148,27 @@ async function ensureSpaceBuffer() {
   return spacePromise;
 }
 
-// カウントダウン中に裏で一瞬で事前準備してGO!!と同時再生！
+async function ensureHighwayBuffer() {
+  if (highwayBuffer) return highwayBuffer;
+  if (highwayPromise) return highwayPromise;
+  highwayPromise = buildHighwayBgmBuffer(audioCtx).then((buf) => {
+    highwayBuffer = buf;
+    return buf;
+  }).catch(() => {
+    highwayPromise = null;
+    return null;
+  });
+  return highwayPromise;
+}
+
+// カウントダウン中に裏で事前焼き上げしてGO!!と同時再生！
 export function prepareBgmForCourse(course) {
   if (!course || !course.bgmId) return;
   initAudio();
   if (!audioCtx) return;
   if (course.bgmId === 'happy_stadium') ensureStadiumBuffer();
   else if (course.bgmId === 'space_base') ensureSpaceBuffer();
+  else if (course.bgmId === 'sapphire_highway') ensureHighwayBuffer();
 }
 
 export function stopBgm(fadeSec = 0.25) {
@@ -200,6 +216,10 @@ export async function startBgmForCourse(course) {
       loopEnd = playBuffer.duration;
     } else if (course.bgmId === 'space_base') {
       playBuffer = await ensureSpaceBuffer();
+      if (myToken !== bgmToken || !playBuffer) return;
+      loopEnd = playBuffer.duration;
+    } else if (course.bgmId === 'sapphire_highway') {
+      playBuffer = await ensureHighwayBuffer();
       if (myToken !== bgmToken || !playBuffer) return;
       loopEnd = playBuffer.duration;
     } else if (course.bgmId === 'kurayami') {
@@ -432,7 +452,7 @@ export function boostCrowdSe() {
 }
 
 // ==========================================
-// 3. 効果音シンセ（自動disconnectで完全クリーン）
+// 3. 効果音シンセ（金属衝突音・電光看板スパーク衝突音を追加！）
 // ==========================================
 function playTone(freq, endFreq, duration, type = 'square', vol = 0.12, delay = 0) {
   if (!soundEnabled) return;
@@ -522,6 +542,19 @@ export const sfx = {
     playTone(480, 1200, 0.22, 'triangle', 0.11, 0.07);
   },
   bump: () => playTone(140, 60, 0.15, 'sawtooth', 0.13),
+  // 街灯・ゲート柱・ビルにぶつかった時の硬い金属＆コンクリート音「ゴンッ・ガンッ！」
+  metalHit: () => {
+    playTone(185, 68, 0.16, 'sawtooth', 0.15, 0.00);
+    playTone(640, 310, 0.13, 'triangle', 0.12, 0.00);
+    playNoiseBurst(0.12, 0.16, 2200);
+  },
+  // 青黒いLED矢印電光看板にぶつかった時の「ガシャン・バチッ！」音
+  electricHit: () => {
+    playTone(210, 75, 0.17, 'sawtooth', 0.15, 0.00);
+    playTone(1180, 420, 0.11, 'square', 0.09, 0.02);
+    playTone(880, 1540, 0.09, 'triangle', 0.10, 0.05);
+    playNoiseBurst(0.16, 0.17, 3400);
+  },
   snowmanHit: () => {
     playNoiseBurst(0.16, 0.18, 1300);
     playTone(230, 110, 0.16, 'triangle', 0.16, 0.0);
