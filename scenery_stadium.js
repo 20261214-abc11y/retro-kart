@@ -22,12 +22,8 @@ function drawLedBorder(ctx, w, h, t, colA, colB) {
   for (let x = 6; x < w; x += step) {
     const idx = Math.floor(x / step);
     ctx.fillStyle = (idx + phase) % 2 === 0 ? colA : colB;
-    ctx.beginPath();
-    ctx.arc(x, 5, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(x, h - 5, 2.6, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(x, 5, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, h - 5, 2.6, 0, Math.PI * 2); ctx.fill();
   }
 }
 
@@ -104,13 +100,10 @@ function drawCiderAdScreen(ctx, w, h, t) {
     ctx.beginPath(); ctx.arc(bx - br * 0.32, by - br * 0.32, Math.max(0.8, br * 0.25), 0, Math.PI * 2); ctx.fill();
   }
 
-  // 左：サイダー瓶
   ctx.save();
   ctx.translate(82, 72 + Math.sin(t * 4.2) * 3.5);
   ctx.rotate(Math.sin(t * 3.0) * 0.11 - 0.08);
-  ctx.fillStyle = '#ecfeff';
-  ctx.strokeStyle = '#0369a1';
-  ctx.lineWidth = 2.4;
+  ctx.fillStyle = '#ecfeff'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 2.4;
   ctx.beginPath();
   ctx.moveTo(-7, -44); ctx.lineTo(7, -44); ctx.lineTo(8, -26);
   ctx.quadraticCurveTo(18, -18, 18, -4); ctx.lineTo(18, 36);
@@ -135,7 +128,6 @@ function drawCiderAdScreen(ctx, w, h, t) {
   ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.fillRect(-12, -10, 4, 42);
   ctx.restore();
 
-  // 右：氷＆レモンのサイダーグラス
   ctx.save();
   ctx.translate(174, 76 + Math.cos(t * 4.2) * 3.0);
   ctx.rotate(Math.cos(t * 3.0) * 0.06 + 0.04);
@@ -152,9 +144,7 @@ function drawCiderAdScreen(ctx, w, h, t) {
   }
   ctx.restore();
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-  ctx.strokeStyle = '#0369a1';
-  ctx.lineWidth = 2.4;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 2.4;
   ctx.beginPath();
   ctx.moveTo(-22, -28); ctx.lineTo(22, -28); ctx.lineTo(17, 36); ctx.lineTo(-17, 36);
   ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -207,7 +197,6 @@ export function drawStadiumBillboard(ctx, t) {
   }
 }
 
-// 共通：満天の星空生成
 function createStarfield(count = 480, minPhi = 0.14) {
   const starPos = new Float32Array(count * 3);
   const starCols = new Float32Array(count * 3);
@@ -220,9 +209,7 @@ function createStarfield(count = 480, minPhi = 0.14) {
     starPos[i * 3 + 1] = Math.sin(phi) * r + 18;
     starPos[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * r;
     const sc = pal[i % pal.length];
-    starCols[i * 3] = sc.r;
-    starCols[i * 3 + 1] = sc.g;
-    starCols[i * 3 + 2] = sc.b;
+    starCols[i * 3] = sc.r; starCols[i * 3 + 1] = sc.g; starCols[i * 3 + 2] = sc.b;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
@@ -242,8 +229,7 @@ export function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, r
   let wc = 0;
   for (let d = -edge; d <= edge; d += 10) {
     for (const [bx, by, bz, ry] of [
-      [d, 2.1, -edge, 0], [d, 2.1, edge, 0],
-      [-edge, 2.1, d, Math.PI / 2], [edge, 2.1, d, Math.PI / 2],
+      [d, 2.1, -edge, 0], [d, 2.1, edge, 0], [-edge, 2.1, d, Math.PI / 2], [edge, 2.1, d, Math.PI / 2],
     ]) {
       const m = new THREE.Mesh(wallGeo, wc % 2 === 0 ? wallMatA : wallMatB);
       m.position.set(bx, by, bz); m.rotation.y = ry; worldGroup.add(m); wc++;
@@ -413,17 +399,14 @@ export function buildStadiumScenery(worldGroup, course, trackPoints, jumpPads, r
 }
 
 // ==========================================
-// 3. サファイアハイウェイ：青黒いLED矢印電光看板の描画（動く青い矢印！）
+// 3. サファイアハイウェイ：青黒いLED矢印電光看板＆全当たり判定
 // ==========================================
 export function drawArrowBoardCanvas(ctx, t, dir = 'left') {
   const w = ctx.canvas.width;
   const h = ctx.canvas.height;
-
-  // 周囲は真っ黒〜濃紺黒のLEDパネル
   ctx.fillStyle = '#040814';
   ctx.fillRect(0, 0, w, h);
 
-  // うっすら見える暗いLEDマトリクス格子
   ctx.fillStyle = '#0b152a';
   for (let y = 6; y < h; y += 8) {
     for (let x = 6; x < w; x += 8) {
@@ -431,13 +414,11 @@ export function drawArrowBoardCanvas(ctx, t, dir = 'left') {
     }
   }
 
-  // 外枠の濃い青いネオンフレーム
   ctx.strokeStyle = '#1e40af';
   ctx.lineWidth = 4;
   ctx.strokeRect(4, 4, w - 8, h - 8);
 
-  // 3連の青い光るLED矢印（流れるように順番に強く発光！）
-  const activeStep = Math.floor(t * 5.2) % 4; // 0, 1, 2, 3
+  const activeStep = Math.floor(t * 5.2) % 4;
   const xs = dir === 'left' ? [146, 96, 46] : [46, 96, 146];
   const sign = dir === 'left' ? -1 : 1;
 
@@ -446,7 +427,6 @@ export function drawArrowBoardCanvas(ctx, t, dir = 'left') {
     const cx = xs[i];
     const cy = h / 2;
 
-    // 矢印の光彩（外側ブルー → 中心シアン白）
     ctx.save();
     ctx.fillStyle = isLit ? '#0ea5e9' : '#0c2754';
     ctx.beginPath();
@@ -474,25 +454,18 @@ export function drawArrowBoardCanvas(ctx, t, dir = 'left') {
     ctx.restore();
   }
 
-  // 四隅の青いLED点滅ランプ
   const cornerOn = Math.floor(t * 4) % 2 === 0;
   ctx.fillStyle = cornerOn ? '#38bdf8' : '#172554';
   for (const [bx, by] of [[12, 12], [w - 12, 12], [12, h - 12], [w - 12, h - 12]]) {
-    ctx.beginPath();
-    ctx.arc(bx, by, 3.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(bx, by, 3.5, 0, Math.PI * 2); ctx.fill();
   }
 }
 
-// ==========================================
-// 4. サファイアハイウェイ3D風景＆全オブジェクト当たり判定！
-// ==========================================
 function createSkyscraperTexture() {
   const c = document.createElement('canvas');
   c.width = 128; c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#334155';
-  ctx.fillRect(0, 0, 128, 256);
+  ctx.fillStyle = '#334155'; ctx.fillRect(0, 0, 128, 256);
   for (let y = 10; y < 246; y += 16) {
     for (let x = 10; x < 118; x += 18) {
       const lit = ((x * 7 + y * 13) % 5) !== 0;
@@ -508,7 +481,6 @@ function createSkyscraperTexture() {
 export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceType, obstacles) {
   const edge = WORLD_SIZE / 2 - 11;
 
-  // 1) 外周の遮音壁
   const wallGeo = new THREE.BoxGeometry(12, 5.2, 2.2);
   const wallMat = new THREE.MeshLambertMaterial({ color: '#475569' });
   const stripeGeo = new THREE.BoxGeometry(12, 0.9, 2.4);
@@ -523,7 +495,6 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
     }
   }
 
-  // 2) 高速道路沿いの街灯（すべて当たり判定つき！）
   const n = trackPoints.length;
   const halfRoadW = (course.roadWidth / 2) * (WORLD_SIZE / TEX_SIZE) + 2.6;
   const poleGeo = new THREE.CylinderGeometry(0.26, 0.34, 10.5, 6);
@@ -546,29 +517,17 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
       const lx = p0.x + rx * halfRoadW * side;
       const lz = p0.z + rz * halfRoadW * side;
       if (getSurfaceType(lx, lz) !== 'grass') continue;
-
       const lamp = new THREE.Group();
       const p = new THREE.Mesh(poleGeo, poleMat); p.position.y = 5.25;
       const a = new THREE.Mesh(armGeo, poleMat); a.position.set(-side * 1.2, 10.2, 0);
       const head = new THREE.Mesh(lampGeo, lampMat); head.position.set(-side * 2.1, 9.95, 0);
-      lamp.add(p, a, head);
-      lamp.position.set(lx, 0, lz);
-      lamp.rotation.y = ang;
+      lamp.add(p, a, head); lamp.position.set(lx, 0, lz); lamp.rotation.y = ang;
       worldGroup.add(lamp);
 
-      obstacles.push({
-        shape: 'circle',
-        x: lx,
-        z: lz,
-        radius: 0.9,
-        mesh: lamp,
-        hitTimer: 0,
-        type: 'metal',
-      });
+      obstacles.push({ shape: 'circle', x: lx, z: lz, radius: 0.9, mesh: lamp, hitTimer: 0, type: 'metal' });
     }
   }
 
-  // 3) サファイアブルーの高速案内アーチ看板（左右の鉄骨柱6本すべて当たり判定つき！）
   const gantryMat = new THREE.MeshLambertMaterial({ color: '#94a3b8' });
   const signBlueMat = new THREE.MeshLambertMaterial({ color: '#1d4ed8' });
   const signAccentMat = new THREE.MeshBasicMaterial({ color: '#e0f2fe' });
@@ -584,42 +543,22 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
     const beam = new THREE.Mesh(new THREE.BoxGeometry(span * 2 + 2, 1.0, 1.0), gantryMat); beam.position.set(0, 13.8, 0);
     const sign = new THREE.Mesh(new THREE.BoxGeometry(span * 1.35, 4.4, 1.3), signBlueMat); sign.position.set(0, 13.6, 0);
     const bar = new THREE.Mesh(new THREE.BoxGeometry(span * 1.15, 0.7, 1.45), signAccentMat); bar.position.set(0, 12.6, 0);
-    arch.add(lp, rp, beam, sign, bar);
-    arch.position.set(p0.x, 0, p0.z);
-    arch.rotation.y = gAng;
+    arch.add(lp, rp, beam, sign, bar); arch.position.set(p0.x, 0, p0.z); arch.rotation.y = gAng;
     worldGroup.add(arch);
 
-    // 回転後の左右柱の正確なワールド座標を計算して当たり判定登録！
     const cosA = Math.cos(gAng);
     const sinA = Math.sin(gAng);
-    obstacles.push({
-      shape: 'circle',
-      x: p0.x - span * cosA,
-      z: p0.z + span * sinA,
-      radius: 1.35,
-      mesh: null,
-      hitTimer: 0,
-      type: 'metal',
-    });
-    obstacles.push({
-      shape: 'circle',
-      x: p0.x + span * cosA,
-      z: p0.z - span * sinA,
-      radius: 1.35,
-      mesh: null,
-      hitTimer: 0,
-      type: 'metal',
-    });
+    obstacles.push({ shape: 'circle', x: p0.x - span * cosA, z: p0.z + span * sinA, radius: 1.35, mesh: null, hitTimer: 0, type: 'metal' });
+    obstacles.push({ shape: 'circle', x: p0.x + span * cosA, z: p0.z - span * sinA, radius: 1.35, mesh: null, hitTimer: 0, type: 'metal' });
   }
 
-  // 4) コース内の「青黒いLED矢印電光看板」×2基（動く青い矢印＆2連コライダー当たり判定！）
   const arrowBoards = [];
   if (course.arrowBoardSpecs) {
     const darkMetalMat = new THREE.MeshLambertMaterial({ color: '#090d16' });
     const standMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
     const baseMat = new THREE.MeshLambertMaterial({ color: '#0f172a' });
     const roadHalfWorld = (course.roadWidth / 2) * (WORLD_SIZE / TEX_SIZE);
-    const boardOffset = roadHalfWorld - 2.6; // コース内の道路端ギリギリ内側に配置！
+    const boardOffset = roadHalfWorld - 2.6;
 
     for (const spec of course.arrowBoardSpecs) {
       const idx = spec.index % n;
@@ -634,12 +573,10 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
 
       const bx = p0.x + rx * boardOffset * spec.side;
       const bz = p0.z + rz * boardOffset * spec.side;
-      // 走ってくるドライバーから見やすい角度（わずかに内側向き）
       const boardAng = courseAng + spec.side * 0.24;
 
       const c = document.createElement('canvas');
-      c.width = 192;
-      c.height = 96;
+      c.width = 192; c.height = 96;
       const bCtx = c.getContext('2d');
       drawArrowBoardCanvas(bCtx, 0, spec.dir);
       const bTex = new THREE.CanvasTexture(c);
@@ -647,31 +584,18 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
       const ledMat = new THREE.MeshBasicMaterial({ map: bTex });
 
       const boardGroup = new THREE.Group();
-      // 重厚な黒土台＆2本脚
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.7, 1.8), baseMat);
-      foot.position.y = 0.35;
-      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 3.0, 0.65), standMat);
-      legL.position.set(-2.2, 1.7, 0);
-      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.65, 3.0, 0.65), standMat);
-      legR.position.set(2.2, 1.7, 0);
-
-      // 黒い電光パネル本体＋前後の青い矢印LED画面
-      const casing = new THREE.Mesh(new THREE.BoxGeometry(7.6, 4.2, 0.9), darkMetalMat);
-      casing.position.y = 4.6;
-      const screenFront = new THREE.Mesh(new THREE.PlaneGeometry(7.1, 3.7), ledMat);
-      screenFront.position.set(0, 4.6, 0.48);
-      const screenBack = new THREE.Mesh(new THREE.PlaneGeometry(7.1, 3.7), ledMat);
-      screenBack.position.set(0, 4.6, -0.48);
-      screenBack.rotation.y = Math.PI;
-
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.7, 1.8), baseMat); foot.position.y = 0.35;
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 3.0, 0.65), standMat); legL.position.set(-2.2, 1.7, 0);
+      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.65, 3.0, 0.65), standMat); legR.position.set(2.2, 1.7, 0);
+      const casing = new THREE.Mesh(new THREE.BoxGeometry(7.6, 4.2, 0.9), darkMetalMat); casing.position.y = 4.6;
+      const screenFront = new THREE.Mesh(new THREE.PlaneGeometry(7.1, 3.7), ledMat); screenFront.position.set(0, 4.6, 0.48);
+      const screenBack = new THREE.Mesh(new THREE.PlaneGeometry(7.1, 3.7), ledMat); screenBack.position.set(0, 4.6, -0.48); screenBack.rotation.y = Math.PI;
       boardGroup.add(foot, legL, legR, casing, screenFront, screenBack);
-      boardGroup.position.set(bx, 0, bz);
-      boardGroup.rotation.y = boardAng;
+      boardGroup.position.set(bx, 0, bz); boardGroup.rotation.y = boardAng;
       worldGroup.add(boardGroup);
 
       arrowBoards.push({ ctx: bCtx, tex: bTex, dir: spec.dir });
 
-      // 看板の横幅7.6ユニットを完全にカバーする2連コライダー（端を擦ってもすり抜けゼロ！）
       const cosB = Math.cos(boardAng);
       const sinB = Math.sin(boardAng);
       for (const localX of [-1.85, 1.85]) {
@@ -688,7 +612,6 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
     }
   }
 
-  // 5) 都会の高層ビル群（外周360度の摩天楼＋コース内街区の中層ビルにAABB当たり判定！）
   const bTex = createSkyscraperTexture();
   const bMats = [
     new THREE.MeshLambertMaterial({ map: bTex, color: '#93c5fd' }),
@@ -706,20 +629,15 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
     const bd = 18 + ((i + 1) % 3) * 8;
     const bh = 50 + (i % 6) * 16;
     const b = new THREE.Mesh(unitBox, bMats[i % bMats.length]);
-    b.scale.set(bw, bh, bd);
-    b.position.set(Math.cos(a) * dist, bh / 2, Math.sin(a) * dist);
+    b.scale.set(bw, bh, bd); b.position.set(Math.cos(a) * dist, bh / 2, Math.sin(a) * dist);
     worldGroup.add(b);
-
     if (bh > 90) {
-      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.7, 14, 5), roofMat);
-      ant.position.set(b.position.x, bh + 7, b.position.z);
-      const topDot = new THREE.Mesh(new THREE.SphereGeometry(1.1, 6, 6), beaconMat);
-      topDot.position.set(b.position.x, bh + 14.5, b.position.z);
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.7, 14, 5), roofMat); ant.position.set(b.position.x, bh + 7, b.position.z);
+      const topDot = new THREE.Mesh(new THREE.SphereGeometry(1.1, 6, 6), beaconMat); topDot.position.set(b.position.x, bh + 14.5, b.position.z);
       worldGroup.add(ant, topDot);
     }
   }
 
-  // コース内街区の中層ビル（四角形AABBの壁ぴったり当たり判定を登録！）
   for (let i = 0; i < 36; i++) {
     const rx = (Math.sin(i * 37.13) * 43758.5453) % 1;
     const rz = (Math.sin(i * 71.89) * 43758.5453) % 1;
@@ -735,24 +653,12 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
       const bh = 22 + (i % 4) * 9;
       const bw = 11 + (i % 3) * 3;
       const mb = new THREE.Mesh(unitBox, bMats[i % bMats.length]);
-      mb.scale.set(bw, bh, bw);
-      mb.position.set(wx, bh / 2, wz);
+      mb.scale.set(bw, bh, bw); mb.position.set(wx, bh / 2, wz);
       worldGroup.add(mb);
-
-      obstacles.push({
-        shape: 'box',
-        x: wx,
-        z: wz,
-        halfW: bw / 2,
-        halfD: bw / 2,
-        mesh: null,
-        hitTimer: 0,
-        type: 'building',
-      });
+      obstacles.push({ shape: 'box', x: wx, z: wz, halfW: bw / 2, halfD: bw / 2, mesh: null, hitTimer: 0, type: 'building' });
     }
   }
 
-  // 6) 曇り空の灰白い雲
   const cloudMat = new THREE.MeshBasicMaterial({ color: '#cbd5e1' });
   const puffGeo = new THREE.SphereGeometry(11, 8, 8);
   for (let i = 0; i < 16; i++) {
@@ -761,8 +667,7 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
     const p1 = new THREE.Mesh(puffGeo, cloudMat);
     const p2 = new THREE.Mesh(puffGeo, cloudMat); p2.position.set(10, -1, 0); p2.scale.setScalar(0.85);
     const p3 = new THREE.Mesh(puffGeo, cloudMat); p3.position.set(-10, -1.5, 0); p3.scale.setScalar(0.8);
-    cl.add(p1, p2, p3);
-    cl.position.set(Math.cos(a) * 190, 74 + (i % 3) * 10, Math.sin(a) * 190);
+    cl.add(p1, p2, p3); cl.position.set(Math.cos(a) * 190, 74 + (i % 3) * 10, Math.sin(a) * 190);
     worldGroup.add(cl);
   }
 
@@ -770,80 +675,350 @@ export function buildHighwayScenery(worldGroup, course, trackPoints, getSurfaceT
 }
 
 // ==========================================
-// 5. うちゅうきち：宇宙基地エリア＆月エリア＆青い地球＆エアロック
+// 4. 超リアル地球プロシージャル生成（シームレス3Dノイズ大陸＋別レイヤー雲＋青い大気グロー！）
 // ==========================================
-function createEarthTexture() {
+function hash3(ix, iy, iz) {
+  const s = Math.sin(ix * 127.1 + iy * 311.7 + iz * 74.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+function noise3(x, y, z) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const uz = fz * fz * (3 - 2 * fz);
+
+  const n000 = hash3(ix, iy, iz),     n100 = hash3(ix + 1, iy, iz);
+  const n010 = hash3(ix, iy + 1, iz), n110 = hash3(ix + 1, iy + 1, iz);
+  const n001 = hash3(ix, iy, iz + 1), n101 = hash3(ix + 1, iy, iz + 1);
+  const n011 = hash3(ix, iy + 1, iz + 1), n111 = hash3(ix + 1, iy + 1, iz + 1);
+
+  const x00 = n000 + (n100 - n000) * ux;
+  const x10 = n010 + (n110 - n010) * ux;
+  const x01 = n001 + (n101 - n001) * ux;
+  const x11 = n011 + (n111 - n011) * ux;
+  const y0 = x00 + (x10 - x00) * uy;
+  const y1 = x01 + (x11 - x01) * uy;
+  return y0 + (y1 - y0) * uz;
+}
+
+function fbm3(x, y, z, octaves = 4) {
+  let val = 0;
+  let amp = 0.5;
+  let freq = 1.0;
+  for (let o = 0; o < octaves; o++) {
+    val += amp * noise3(x * freq, y * freq, z * freq);
+    freq *= 2.08;
+    amp *= 0.5;
+  }
+  return val;
+}
+
+function createRealisticEarthAssets() {
+  const W = 512;
+  const H = 256;
+
+  // 1) 地表テクスチャ（深海・ターコイズ浅瀬・森林・砂漠・雪山・極氷！）
+  const surfCanvas = document.createElement('canvas');
+  surfCanvas.width = W; surfCanvas.height = H;
+  const sCtx = surfCanvas.getContext('2d');
+  const sImg = sCtx.createImageData(W, H);
+  const sd = sImg.data;
+
+  // 2) 別レイヤーの立体雲テクスチャ（透明アルファ付き・偏西風＆渦巻き雲！）
+  const cloudCanvas = document.createElement('canvas');
+  cloudCanvas.width = W; cloudCanvas.height = H;
+  const cCtx = cloudCanvas.getContext('2d');
+  const cImg = cCtx.createImageData(W, H);
+  const cd = cImg.data;
+
+  for (let py = 0; py < H; py++) {
+    const v = py / (H - 1);
+    const lat = (0.5 - v) * Math.PI; // +PI/2(北極) ～ -PI/2(南極)
+    const absLat = Math.abs(lat) / (Math.PI * 0.5); // 0(赤道) ～ 1(極)
+    const cosLat = Math.cos(lat);
+    const sinLat = Math.sin(lat);
+
+    for (let px = 0; px < W; px++) {
+      const u = px / W;
+      const lon = u * Math.PI * 2;
+      const nx = cosLat * Math.cos(lon);
+      const ny = sinLat;
+      const nz = cosLat * Math.sin(lon);
+
+      const elev = fbm3(nx * 2.2 + 4.1, ny * 2.2 - 1.7, nz * 2.2 + 2.5, 4);
+      const dry = fbm3(nx * 3.1 - 6.3, ny * 3.1 + 2.2, nz * 3.1 - 3.4, 3);
+
+      let r = 0, g = 0, b = 0;
+      const idx = (py * W + px) * 4;
+
+      if (absLat > 0.80 - (elev - 0.5) * 0.16) {
+        // 極地の氷冠＆南極
+        r = 236; g = 244; b = 252;
+      } else if (elev < 0.515) {
+        // 海：深海ブルー → 大陸棚の美しいターコイズ浅瀬！
+        const depth = Math.max(0, Math.min(1, (0.515 - elev) / 0.22));
+        if (elev > 0.482) {
+          const sh = (elev - 0.482) / 0.033;
+          r = 12 + sh * 38;
+          g = 115 + sh * 78;
+          b = 175 + sh * 36;
+        } else {
+          r = 6 + (1 - depth) * 16;
+          g = 42 + (1 - depth) * 68;
+          b = 104 + (1 - depth) * 76;
+        }
+      } else {
+        // 陸地：標高＆緯度で森林・草原・砂漠・岩山・雪山を描き分け！
+        const hNorm = Math.min(1, (elev - 0.515) / 0.26);
+        if (hNorm > 0.72) {
+          // 高い雪山＆ヒマラヤ系山脈
+          const snowMix = Math.min(1, (hNorm - 0.72) / 0.18);
+          r = 135 + snowMix * 105;
+          g = 128 + snowMix * 114;
+          b = 118 + snowMix * 126;
+        } else if (absLat > 0.14 && absLat < 0.44 && dry > 0.53) {
+          // 亜熱帯の砂漠（サハラ・アラビア・オーストラリア風）
+          const dm = Math.min(1, (dry - 0.53) / 0.18);
+          r = 125 + dm * 86;
+          g = 148 + dm * 26;
+          b = 76 + dm * 42;
+        } else if (absLat > 0.58) {
+          // 亜寒帯タイガ・ツンドラ
+          r = 78 + hNorm * 45;
+          g = 108 + hNorm * 28;
+          b = 74 + hNorm * 30;
+        } else {
+          // 豊かな森林グリーン〜草原
+          r = 32 + hNorm * 72 + dry * 22;
+          g = 102 + (1 - hNorm * 0.35) * 44;
+          b = 42 + hNorm * 28;
+        }
+      }
+
+      sd[idx] = Math.min(255, Math.max(0, r));
+      sd[idx + 1] = Math.min(255, Math.max(0, g));
+      sd[idx + 2] = Math.min(255, Math.max(0, b));
+      sd[idx + 3] = 255;
+
+      // 渦巻くリアル雲（緯度方向に引き伸ばして気流バンド＆低気圧の渦を表現！）
+      const swirl = fbm3(nx * 2.8 + 11.2, ny * 2.8, nz * 2.8 - 5.1, 3) * 1.4;
+      const cl = fbm3(
+        nx * 3.6 + Math.sin(swirl * 3.1) * 0.65,
+        ny * 5.2 + Math.cos(swirl * 2.7) * 0.45,
+        nz * 3.6 + Math.cos(swirl * 3.1) * 0.65,
+        4
+      );
+      const alpha = cl > 0.535 ? Math.min(1, (cl - 0.535) / 0.22) * 235 : 0;
+      cd[idx] = 248;
+      cd[idx + 1] = 252;
+      cd[idx + 2] = 255;
+      cd[idx + 3] = alpha;
+    }
+  }
+  sCtx.putImageData(sImg, 0, 0);
+  cCtx.putImageData(cImg, 0, 0);
+
+  const surfaceTex = new THREE.CanvasTexture(surfCanvas);
+  surfaceTex.colorSpace = THREE.SRGBColorSpace;
+  const cloudTex = new THREE.CanvasTexture(cloudCanvas);
+  cloudTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 3) レイリー散乱の青い大気リムグロー用スプライト画像
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = 256; glowCanvas.height = 256;
+  const gCtx = glowCanvas.getContext('2d');
+  const gGrad = gCtx.createRadialGradient(128, 128, 72, 128, 128, 126);
+  gGrad.addColorStop(0.0, 'rgba(56, 189, 248, 0.0)');
+  gGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.35)');
+  gGrad.addColorStop(0.68, 'rgba(125, 211, 252, 0.62)');
+  gGrad.addColorStop(0.84, 'rgba(14, 165, 233, 0.22)');
+  gGrad.addColorStop(1.0, 'rgba(2, 132, 199, 0.0)');
+  gCtx.fillStyle = gGrad;
+  gCtx.fillRect(0, 0, 256, 256);
+  const glowTex = new THREE.CanvasTexture(glowCanvas);
+  glowTex.colorSpace = THREE.SRGBColorSpace;
+
+  return { surfaceTex, cloudTex, glowTex };
+}
+
+// 宇宙基地の天井内側に貼るSFパネル＆照明テクスチャ
+function createBaseCeilingTexture() {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 128;
+  c.width = 256; c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#0284c7'; ctx.fillRect(0, 0, 256, 128);
-  ctx.fillStyle = '#22c55e';
-  for (const [x, y, rx, ry] of [
-    [52, 54, 28, 18], [128, 46, 36, 22], [202, 62, 26, 20], [160, 92, 22, 12], [75, 88, 18, 14],
-  ]) {
-    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0.25, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-  for (let i = 0; i < 18; i++) {
-    const cx = (i * 43) % 240 + 8;
-    const cy = 14 + (i * 19) % 100;
-    ctx.beginPath(); ctx.ellipse(cx, cy, 18 + (i % 4) * 6, 4.5, -0.15, 0, Math.PI * 2); ctx.fill();
-  }
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 248, 248);
+  ctx.strokeRect(24, 24, 208, 208);
+  // SF天井蛍光スリットライト（シアン＆白）
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(48, 56, 160, 14);
+  ctx.fillRect(48, 186, 160, 14);
+  ctx.fillStyle = '#e0f2fe';
+  ctx.fillRect(56, 59, 144, 8);
+  ctx.fillRect(56, 189, 144, 8);
+  ctx.fillStyle = '#f97316';
+  ctx.fillRect(116, 116, 24, 24);
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(5, 10);
   return tex;
 }
 
-export function buildSpaceScenery(worldGroup, course, trackPoints, getSurfaceType, spinners) {
-  const splitWorldX = ((course.splitX || 500) / TEX_SIZE - 0.5) * WORLD_SIZE;
-  const edge = WORLD_SIZE / 2 - 11;
+// ==========================================
+// 5. うちゅうきち：完全密閉の宇宙基地（高い壁＋天井）＆全当たり判定＆超リアル地球！
+// ==========================================
+export function buildSpaceScenery(worldGroup, course, trackPoints, getSurfaceType, spinners, obstacles) {
+  const splitWorldX = ((course.splitX || 500) / TEX_SIZE - 0.5) * WORLD_SIZE; // 約 -3.75
+  const edge = WORLD_SIZE / 2 - 11; // 149
   const n = trackPoints.length;
+  const CEIL_Y = 23;
+  const WALL_H = 24;
 
-  const baseWallGeo = new THREE.BoxGeometry(10, 6.0, 3.0);
-  const baseWallMat = new THREE.MeshLambertMaterial({ color: '#334155' });
-  const neonTrimMat = new THREE.MeshBasicMaterial({ color: '#06b6d4' });
+  // 1) 宇宙基地エリア（右側）の完全密閉構造：高い外周壁3辺＋SF照明つき天井！
+  const baseWallMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
+  const baseOuterRoofMat = new THREE.MeshLambertMaterial({ color: '#334155' });
+  const cyanNeonMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
+  const orangeNeonMat = new THREE.MeshBasicMaterial({ color: '#f97316' });
+
+  const baseMinX = splitWorldX;
+  const baseMaxX = edge + 6;
+  const baseW = baseMaxX - baseMinX;
+  const baseCenterX = (baseMinX + baseMaxX) / 2;
+  const baseSpanZ = (edge + 6) * 2;
+
+  // 宇宙基地の巨大な天井スラブ（基地内から見上げるとSF照明天井、外から見ると基地の屋根！）
+  const ceilTex = createBaseCeilingTexture();
+  const ceilUnderMat = new THREE.MeshBasicMaterial({ map: ceilTex });
+  const roofMats = [
+    baseOuterRoofMat, baseOuterRoofMat,
+    baseOuterRoofMat, // 上面（外から見える屋根）
+    ceilUnderMat,     // 下面（基地内から見えるSF照明天井！）
+    baseOuterRoofMat, baseOuterRoofMat,
+  ];
+  const ceilingSlab = new THREE.Mesh(new THREE.BoxGeometry(baseW, 2.0, baseSpanZ), roofMats);
+  ceilingSlab.position.set(baseCenterX, CEIL_Y + 1.0, 0);
+  worldGroup.add(ceilingSlab);
+
+  // 宇宙基地の東壁・北壁・南壁（高さ24で天井まで隙間ゼロ！地球も星も完全に遮断！）
+  const eastWall = new THREE.Mesh(new THREE.BoxGeometry(6, WALL_H, baseSpanZ), baseWallMat);
+  eastWall.position.set(edge + 3, WALL_H / 2, 0);
+  const northBaseWall = new THREE.Mesh(new THREE.BoxGeometry(baseW, WALL_H, 6), baseWallMat);
+  northBaseWall.position.set(baseCenterX, WALL_H / 2, -(edge + 3));
+  const southBaseWall = new THREE.Mesh(new THREE.BoxGeometry(baseW, WALL_H, 6), baseWallMat);
+  southBaseWall.position.set(baseCenterX, WALL_H / 2, edge + 3);
+  worldGroup.add(eastWall, northBaseWall, southBaseWall);
+
+  // 基地内壁のネオン誘導ライン（東・北・南）
+  const eastLine = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, baseSpanZ - 8), cyanNeonMat);
+  eastLine.position.set(edge - 0.1, 6.5, 0);
+  const northLine = new THREE.Mesh(new THREE.BoxGeometry(baseW - 4, 0.9, 0.6), cyanNeonMat);
+  northLine.position.set(baseCenterX, 6.5, -(edge - 0.1));
+  const southLine = new THREE.Mesh(new THREE.BoxGeometry(baseW - 4, 0.9, 0.6), cyanNeonMat);
+  southLine.position.set(baseCenterX, 6.5, edge - 0.1);
+  worldGroup.add(eastLine, northLine, southLine);
+
+  // 2) 基地⇔月面を完全に分断する高い仕切り壁（西壁 x = splitWorldX）＋エアロック2か所のみ開口！
+  const halfSpan = (course.roadWidth / 2) * (WORLD_SIZE / TEX_SIZE) + 2.2; // 15.0
+  const airIndices = course.airlockIndices || [128, 271];
+  const gateZs = airIndices
+    .map((idx) => canvasToWorld(trackPoints[idx % n].x, trackPoints[idx % n].y).z)
+    .sort((a, b) => a - b); // [zNorth, zSouth]
+
+  const zMinEdge = -(edge + 6);
+  const zMaxEdge = edge + 6;
+  const wallThick = 5.0;
+
+  // 3分割の仕切り壁セグメント（北端・中央・南端）を作成＆すべてAABB当たり判定を登録！
+  const partitionRanges = [
+    [zMinEdge, gateZs[0] - halfSpan],
+    [gateZs[0] + halfSpan, gateZs[1] - halfSpan],
+    [gateZs[1] + halfSpan, zMaxEdge],
+  ];
+  for (const [zA, zB] of partitionRanges) {
+    const segLen = zB - zA;
+    if (segLen <= 1.0) continue;
+    const zMid = (zA + zB) / 2;
+
+    const pWall = new THREE.Mesh(new THREE.BoxGeometry(wallThick, WALL_H, segLen), baseWallMat);
+    pWall.position.set(splitWorldX, WALL_H / 2, zMid);
+    // 両面にSFネオンストライプ（基地内はシアン、月面側はオレンジ！）
+    const inStrip = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.9, segLen - 1), cyanNeonMat);
+    inStrip.position.set(splitWorldX + wallThick / 2 + 0.1, 6.5, zMid);
+    const outStrip = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.1, segLen - 1), orangeNeonMat);
+    outStrip.position.set(splitWorldX - wallThick / 2 - 0.1, 10.0, zMid);
+    worldGroup.add(pWall, inStrip, outStrip);
+
+    // ゲート以外からは絶対に通り抜けられない鉄壁AABBコライダー！
+    obstacles.push({
+      shape: 'box',
+      x: splitWorldX,
+      z: zMid,
+      halfW: wallThick / 2,
+      halfD: segLen / 2,
+      mesh: null,
+      hitTimer: 0,
+      type: 'space_wall',
+    });
+  }
+
+  // 3) エアロックゲート×2基（仕切り壁の開口部にピタッと嵌め込み＆開口上部の垂れ壁で隙間ゼロ！）
+  const airMetal = new THREE.MeshLambertMaterial({ color: '#475569' });
+  const gateOpenH = 14.5;
+  for (const gz of gateZs) {
+    // 開口部の上（y = 14.5〜24）を塞ぐ垂れ壁（基地内から外の地球・星が見えない！）
+    const lintelH = WALL_H - gateOpenH;
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(wallThick, lintelH, halfSpan * 2), baseWallMat);
+    lintel.position.set(splitWorldX, gateOpenH + lintelH / 2, gz);
+    worldGroup.add(lintel);
+
+    // エアロックの左右重厚柱＆発光フレーム（東西貫通 orientation: Math.PI / 2）
+    const gate = new THREE.Group();
+    const lp = new THREE.Mesh(new THREE.BoxGeometry(3.2, gateOpenH + 1, 6.2), airMetal);
+    lp.position.set(-halfSpan, (gateOpenH + 1) / 2, 0);
+    const rp = new THREE.Mesh(new THREE.BoxGeometry(3.2, gateOpenH + 1, 6.2), airMetal);
+    rp.position.set(halfSpan, (gateOpenH + 1) / 2, 0);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 2 + 4, 2.4, 6.6), airMetal);
+    top.position.set(0, gateOpenH, 0);
+    const glowTop = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 2, 0.9, 6.9), cyanNeonMat);
+    glowTop.position.set(0, gateOpenH - 1.2, 0);
+    const glowL = new THREE.Mesh(new THREE.BoxGeometry(0.8, gateOpenH - 1.5, 6.6), orangeNeonMat);
+    glowL.position.set(-halfSpan + 1.4, (gateOpenH - 1.5) / 2, 0);
+    const glowR = new THREE.Mesh(new THREE.BoxGeometry(0.8, gateOpenH - 1.5, 6.6), orangeNeonMat);
+    glowR.position.set(halfSpan - 1.4, (gateOpenH - 1.5) / 2, 0);
+    gate.add(lp, rp, top, glowTop, glowL, glowR);
+    gate.position.set(splitWorldX, 0, gz);
+    gate.rotation.y = Math.PI / 2;
+    worldGroup.add(gate);
+
+    // エアロック左右柱の当たり判定も確実に登録！
+    obstacles.push({ shape: 'circle', x: splitWorldX, z: gz - halfSpan, radius: 2.2, mesh: null, hitTimer: 0, type: 'metal' });
+    obstacles.push({ shape: 'circle', x: splitWorldX, z: gz + halfSpan, radius: 2.2, mesh: null, hitTimer: 0, type: 'metal' });
+  }
+
+  // 4) 月エリア側（左側）の外周月面岩壁
   const moonRockGeo = new THREE.DodecahedronGeometry(4.8, 0);
   const moonRockMat = new THREE.MeshLambertMaterial({ color: '#94a3b8' });
-
   for (let d = -edge; d <= edge; d += 12) {
-    for (const [bx, bz, ry] of [
-      [d, -edge, 0], [d, edge, 0], [-edge, d, Math.PI / 2], [edge, d, Math.PI / 2],
-    ]) {
-      if (bx >= splitWorldX) {
-        const w = new THREE.Mesh(baseWallGeo, baseWallMat); w.position.set(bx, 3.0, bz); w.rotation.y = ry;
-        const trim = new THREE.Mesh(new THREE.BoxGeometry(10, 0.7, 3.2), neonTrimMat); trim.position.set(bx, 5.2, bz); trim.rotation.y = ry;
-        worldGroup.add(w, trim);
-      } else {
-        const r = new THREE.Mesh(moonRockGeo, moonRockMat); r.position.set(bx, 3.0, bz); r.scale.set(1.2, 1.15, 1.2);
+    for (const [bx, bz] of [[d, -edge], [d, edge], [-edge, d]]) {
+      if (bx < splitWorldX - 3) {
+        const r = new THREE.Mesh(moonRockGeo, moonRockMat);
+        r.position.set(bx, 3.0, bz); r.scale.set(1.2, 1.15, 1.2);
         worldGroup.add(r);
       }
     }
   }
 
-  const halfSpan = (course.roadWidth / 2) * (WORLD_SIZE / TEX_SIZE) + 2.2;
-  const airMetal = new THREE.MeshLambertMaterial({ color: '#475569' });
-  const airCyan = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
-  const airOrange = new THREE.MeshBasicMaterial({ color: '#f97316' });
-
-  if (course.airlockIndices) {
-    for (const idx of course.airlockIndices) {
-      const p0 = canvasToWorld(trackPoints[idx % n].x, trackPoints[idx % n].y);
-      const p1 = canvasToWorld(trackPoints[(idx + 1) % n].x, trackPoints[(idx + 1) % n].y);
-      const ang = Math.atan2(-(p1.x - p0.x), -(p1.z - p0.z));
-      const gate = new THREE.Group();
-      const lp = new THREE.Mesh(new THREE.BoxGeometry(3.2, 16, 4.5), airMetal); lp.position.set(-halfSpan, 8, 0);
-      const rp = new THREE.Mesh(new THREE.BoxGeometry(3.2, 16, 4.5), airMetal); rp.position.set(halfSpan, 8, 0);
-      const top = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 2 + 6, 3.6, 5.0), airMetal); top.position.set(0, 15.6, 0);
-      const glowTop = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 2 + 1, 1.0, 5.3), airCyan); glowTop.position.set(0, 13.6, 0);
-      const glowL = new THREE.Mesh(new THREE.BoxGeometry(0.8, 12.5, 4.8), airOrange); glowL.position.set(-halfSpan + 1.4, 6.5, 0);
-      const glowR = new THREE.Mesh(new THREE.BoxGeometry(0.8, 12.5, 4.8), airOrange); glowR.position.set(halfSpan - 1.4, 6.5, 0);
-      gate.add(lp, rp, top, glowTop, glowL, glowR);
-      gate.position.set(p0.x, 0, p0.z); gate.rotation.y = ang;
-      worldGroup.add(gate);
-    }
-  }
-
-  const domeGeo = new THREE.SphereGeometry(7.5, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+  // 5) 基地内オブジェクト（ドーム・回転レーダー）＆月面オブジェクト（岩・ソーラーパネル）
+  //    ※すべてに正確な当たり判定を登録！
+  const domeGeo = new THREE.SphereGeometry(7.2, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
   const domeMat = new THREE.MeshLambertMaterial({ color: '#e2e8f0' });
   const dishGeo = new THREE.ConeGeometry(3.0, 1.6, 10);
   const dishMat = new THREE.MeshLambertMaterial({ color: '#cbd5e1' });
@@ -856,57 +1031,102 @@ export function buildSpaceScenery(worldGroup, course, trackPoints, getSurfaceTyp
     const wz = (Math.abs(rz) * 0.80 - 0.40) * WORLD_SIZE;
     if (
       getSurfaceType(wx, wz) === 'grass' &&
-      getSurfaceType(wx + 8, wz) === 'grass' &&
-      getSurfaceType(wx - 8, wz) === 'grass' &&
-      getSurfaceType(wx, wz + 8) === 'grass' &&
-      getSurfaceType(wx, wz - 8) === 'grass'
+      getSurfaceType(wx + 9, wz) === 'grass' &&
+      getSurfaceType(wx - 9, wz) === 'grass' &&
+      getSurfaceType(wx, wz + 9) === 'grass' &&
+      getSurfaceType(wx, wz - 9) === 'grass'
     ) {
-      if (wx >= splitWorldX + 6) {
+      if (wx >= splitWorldX + 12) {
+        // 宇宙基地エリア内：強化ドーム＆回転レーダー（天井より低く収まり当たり判定あり！）
         if (i % 3 === 0) {
           const dome = new THREE.Group();
           const d = new THREE.Mesh(domeGeo, domeMat);
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(7.6, 0.35, 6, 20), airCyan);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(7.3, 0.35, 6, 20), cyanNeonMat);
           ring.rotation.x = Math.PI / 2; ring.position.y = 0.6;
-          dome.add(d, ring); dome.position.set(wx, 0, wz); worldGroup.add(dome);
+          dome.add(d, ring); dome.position.set(wx, 0, wz);
+          worldGroup.add(dome);
+          obstacles.push({ shape: 'circle', x: wx, z: wz, radius: 7.2, mesh: null, hitTimer: 0, type: 'metal' });
         } else {
           const radar = new THREE.Group();
           const base = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 8, 8), airMetal); base.position.y = 4;
           const head = new THREE.Group(); head.position.y = 9.2;
           const dish = new THREE.Mesh(dishGeo, dishMat); dish.rotation.x = Math.PI * 0.35;
-          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.6, 6, 6), airOrange); tip.position.set(0, 0.6, 1.4);
-          head.add(dish, tip); radar.add(base, head); radar.position.set(wx, 0, wz); worldGroup.add(radar);
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.6, 6, 6), orangeNeonMat); tip.position.set(0, 0.6, 1.4);
+          head.add(dish, tip); radar.add(base, head); radar.position.set(wx, 0, wz);
+          worldGroup.add(radar);
           spinners.push({ mesh: head, axis: 'y', speed: 1.4 });
+          obstacles.push({ shape: 'circle', x: wx, z: wz, radius: 2.2, mesh: radar, hitTimer: 0, type: 'metal' });
         }
-      } else if (wx < splitWorldX - 6) {
+      } else if (wx < splitWorldX - 10) {
+        // 月エリア内：探査ソーラーパネル＆月面岩塊（すべて当たり判定あり！）
         if (i % 4 === 0) {
           const solar = new THREE.Group();
-          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 4.5, 6), airMetal); st.position.y = 2.25;
-          const panel = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.25, 3.6), solarMat); panel.position.y = 4.6; panel.rotation.x = 0.35;
-          solar.add(st, panel); solar.position.set(wx, 0, wz); solar.rotation.y = i; worldGroup.add(solar);
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 4.5, 6), airMetal); st.position.y = 2.25;
+          const panel = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.25, 3.6), solarMat); panel.position.y = 4.6; panel.rotation.x = 0.35;
+          solar.add(st, panel); solar.position.set(wx, 0, wz); solar.rotation.y = i;
+          worldGroup.add(solar);
+          obstacles.push({ shape: 'circle', x: wx, z: wz, radius: 2.5, mesh: solar, hitTimer: 0, type: 'electric_sign' });
         } else {
           const rock = new THREE.Mesh(moonRockGeo, moonRockMat);
           const sc = 0.55 + (i % 4) * 0.22;
-          rock.scale.set(sc * 1.2, sc * 0.85, sc); rock.position.set(wx, sc * 1.8, wz); worldGroup.add(rock);
+          rock.scale.set(sc * 1.2, sc * 0.85, sc); rock.position.set(wx, sc * 1.8, wz);
+          worldGroup.add(rock);
+          obstacles.push({ shape: 'circle', x: wx, z: wz, radius: 4.3 * sc, mesh: null, hitTimer: 0, type: 'moon_rock' });
         }
       }
     }
   }
 
-  const earthTex = createEarthTexture();
-  const earth = new THREE.Mesh(
-    new THREE.SphereGeometry(34, 22, 22),
-    new THREE.MeshBasicMaterial({ map: earthTex, fog: false })
-  );
-  earth.position.set(-165, 118, -195);
-  worldGroup.add(earth);
-  spinners.push({ mesh: earth, axis: 'y', speed: 0.08 });
+  // 6) 超リアルな地球（3D球面ノイズ大陸・砂漠・雪山・極氷＋別速度で流れる立体雲＋青い大気グロー！）
+  const { surfaceTex, cloudTex, glowTex } = createRealisticEarthAssets();
+  const earthPos = new THREE.Vector3(-195, 118, -175);
 
-  const halo = new THREE.Mesh(
-    new THREE.RingGeometry(34.5, 39.5, 32),
-    new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.38, side: THREE.DoubleSide, fog: false })
+  // 地表球体（太陽光で立体的な昼夜陰影＆海面ツヤ反射！）
+  const earthSurface = new THREE.Mesh(
+    new THREE.SphereGeometry(42, 44, 32),
+    new THREE.MeshPhongMaterial({
+      map: surfaceTex,
+      specular: new THREE.Color('#38bdf8'),
+      shininess: 24,
+      emissive: new THREE.Color('#061224'),
+      emissiveIntensity: 0.45,
+      fog: false,
+    })
   );
-  halo.position.copy(earth.position); halo.lookAt(0, 10, 0);
-  worldGroup.add(halo);
+  earthSurface.position.copy(earthPos);
+  earthSurface.rotation.z = 0.32; // 本物の地球らしい地軸の傾き！
+  worldGroup.add(earthSurface);
+  spinners.push({ mesh: earthSurface, axis: 'y', speed: 0.045 });
+
+  // 立体雲レイヤー（地表のすぐ上をわずかに速く回転！）
+  const earthClouds = new THREE.Mesh(
+    new THREE.SphereGeometry(43.0, 36, 26),
+    new THREE.MeshLambertMaterial({
+      map: cloudTex,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      fog: false,
+    })
+  );
+  earthClouds.position.copy(earthPos);
+  earthClouds.rotation.z = 0.32;
+  worldGroup.add(earthClouds);
+  spinners.push({ mesh: earthClouds, axis: 'y', speed: 0.068 });
+
+  // 青い大気レイリー散乱グロー（どの角度から見ても美しい輪郭の輝き！）
+  const atmoSprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    })
+  );
+  atmoSprite.position.copy(earthPos);
+  atmoSprite.scale.set(112, 112, 1);
+  worldGroup.add(atmoSprite);
 
   const spaceStars = createStarfield(520, 0.08);
   worldGroup.add(spaceStars);
