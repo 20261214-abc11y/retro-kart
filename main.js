@@ -11,7 +11,7 @@ import {
   boostCrowdSe,
   stopCrowdSe,
   sfx,
-} from './audio.js?v=6';
+} from './audio.js?v=8';
 import {
   WORLD_SIZE,
   TEX_SIZE,
@@ -22,7 +22,7 @@ import {
   worldToCanvas,
   canvasToWorld,
   disposeObject3D,
-} from './courses_data.js?v=6';
+} from './courses_data.js?v=8';
 import { buildCourseRuntime } from './courses_builder.js?v=7';
 
 // ==========================================
@@ -121,7 +121,7 @@ const camera = new THREE.PerspectiveCamera(
   62,
   (window.innerWidth || 1) / (window.innerHeight || 1),
   0.5,
-  700 // 巨大な超リアル地球や満天の星空が遠くからでも途切れない広視界！
+  700
 );
 
 const hemiLight = new THREE.HemisphereLight('#ffffff', '#4a9e42', 1.15);
@@ -413,7 +413,9 @@ function loadCourse(courseId) {
   }
 
   currentRuntime = buildCourseRuntime(courseId, renderer);
-  const c = currentRuntime.course;
+  // 最新のcourses_data.js?v=8の定義（全12コースのbgmId等）を確実に同期！
+  const c = getCourseById(courseId);
+  currentRuntime.course = c;
   scene.add(currentRuntime.worldGroup);
 
   scene.background.set(c.skyColor);
@@ -485,13 +487,15 @@ function startRace(courseId) {
   loadCourse(courseId);
   gamePhase = 'countdown';
 
-  const course = currentRuntime.course;
+  const course = getCourseById(courseId);
 
+  // 全内蔵8曲BGMをカウントダウン中に裏で事前焼き上げ（GO!!で遅れゼロ開始！）
   prepareBgmForCourse(course);
 
   if (course.hasCrowdSe) {
     startCrowdSe();
   }
+  // くらやみつりばしのみ15秒イントロがあるためカウントダウンから開始
   if (course.bgmId === 'kurayami') {
     startBgmForCourse(course);
   }
@@ -504,11 +508,12 @@ function startRace(courseId) {
     gamePhase = 'racing';
     showBanner('GO!!', 900);
     sfx.go();
-    if (course.bgmId === 'happy_stadium') {
+    // くらやみつりばし以外の全BGMコース（全11コース）を一律GO!!で同時スタート！
+    if (course.bgmId && course.bgmId !== 'kurayami') {
       startBgmForCourse(course);
+    }
+    if (course.hasCrowdSe) {
       boostCrowdSe();
-    } else if (course.bgmId === 'space_base' || course.bgmId === 'sapphire_highway') {
-      startBgmForCourse(course);
     }
   }, 2850));
 }
@@ -797,7 +802,6 @@ function emitCollisionEffects(obs, hitX, hitZ) {
       );
     }
   } else if (obs.type === 'electric_sign') {
-    // 青黒いLED矢印電光看板＆月面ソーラーパネル：青い電気スパーク！
     sfx.electricHit();
     const sparkCols = ['#38bdf8', '#0ea5e9', '#ffffff', '#60a5fa'];
     for (let k = 0; k < 10; k++) {
@@ -813,7 +817,6 @@ function emitCollisionEffects(obs, hitX, hitZ) {
       );
     }
   } else if (obs.type === 'moon_rock') {
-    // 月面の岩塊：月の白銀・グレーの砂煙！
     sfx.metalHit();
     const rockCols = ['#e2e8f0', '#94a3b8', '#ffffff'];
     for (let k = 0; k < 8; k++) {
@@ -829,7 +832,6 @@ function emitCollisionEffects(obs, hitX, hitZ) {
       );
     }
   } else if (obs.type === 'space_wall') {
-    // 宇宙基地の仕切り壁：シアン＆オレンジのSF火花！
     sfx.metalHit();
     const sfCols = ['#38bdf8', '#f97316', '#ffffff'];
     for (let k = 0; k < 9; k++) {
@@ -845,7 +847,6 @@ function emitCollisionEffects(obs, hitX, hitZ) {
       );
     }
   } else {
-    // 街灯・ゲート柱・中層ビル・基地ドーム＆レーダー
     sfx.metalHit();
     const hitCols = obs.type === 'building'
       ? ['#cbd5e1', '#94a3b8', '#fde047']
