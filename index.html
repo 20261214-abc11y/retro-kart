@@ -628,6 +628,28 @@
     </div>
   </div>
 
-  <script type="module" src="./main.js?v=8"></script>
+  <script type="module">
+    const st = document.getElementById('bgmStatus');
+    const list = [
+      './courses_data.js?v=8',
+      './audio_tracks_a.js?v=8',
+      './audio_tracks_b.js?v=8',
+      './audio.js?v=8',
+      './courses_builder.js?v=7',
+      './main.js?v=8',
+    ];
+    (async () => {
+      for (const f of list) {
+        try {
+          await import(f);
+        } catch (err) {
+          st.style.color = '#dc2626';
+          st.style.whiteSpace = 'pre-wrap';
+          st.textContent = '❌ 原因ファイル: ' + f.split('?')[0] + '\n内容: ' + (err && err.message ? err.message : err);
+          return;
+        }
+      }
+    })();
+  </script>
 </body>
 </html>
