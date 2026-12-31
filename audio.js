@@ -1,8 +1,17 @@
 // ==========================================
-// サウンド統括モジュール（全4BGM・観客歓声SE・全効果音）
+// サウンド統括モジュール（全12コース全9曲BGM・観客歓声SE・全効果音）
 // ==========================================
 import { buildStadiumBgmBuffer, buildSpaceBgmBuffer } from './audio_bgm.js?v=5';
 import { buildHighwayBgmBuffer } from './audio_highway.js?v=6';
+import {
+  buildCircuitBgmBuffer,
+  buildForestBgmBuffer,
+  buildMeadowBgmBuffer,
+} from './audio_tracks_a.js?v=8';
+import {
+  buildSnowBgmBuffer,
+  buildLakeBgmBuffer,
+} from './audio_tracks_b.js?v=8';
 
 const BGM_CANDIDATES = [
   './kurayami_bgm.mp3',
@@ -14,21 +23,31 @@ const BGM_CANDIDATES = [
 const BGM_LOOP_START = 15.0;
 const BGM_LOOP_END = 60.0;
 
+// 内蔵8曲BGMビルダー一覧（全12コース完全対応！）
+const SYNTH_BUILDERS = {
+  happy_stadium: buildStadiumBgmBuffer,
+  space_base: buildSpaceBgmBuffer,
+  sapphire_highway: buildHighwayBgmBuffer,
+  pocket_circuit: buildCircuitBgmBuffer,
+  emerald_forest: buildForestBgmBuffer,
+  soyokaze_meadow: buildMeadowBgmBuffer,
+  yukidama_snowfield: buildSnowBgmBuffer,
+  ruby_lake: buildLakeBgmBuffer,
+};
+
 let audioCtx = null;
 let masterBus = null;
 let masterLimiter = null;
 let masterOutGain = null;
 let soundEnabled = true;
 
-// BGMキャッシュ＆再生状態（全4曲すべて超軽量1本ループ再生！）
+// BGMキャッシュ（最大4曲LRU保持でスマホのメモリを節約しつつ高速再生！）
+const MAX_CACHED_SYNTHS = 4;
+const synthBuffers = new Map();
+const synthPromises = new Map();
+
 let bgmRawBytes = null;
 let kurayamiBuffer = null;
-let stadiumBuffer = null;
-let stadiumPromise = null;
-let spaceBuffer = null;
-let spacePromise = null;
-let highwayBuffer = null;
-let highwayPromise = null;
 let bgmSource = null;
 let bgmGain = null;
 let bgmToken = 0;
@@ -100,7 +119,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ==========================================
-// 1. BGM先読み・事前焼き上げキャッシュ（全4曲）
+// 1. 全9曲BGM先読み・事前焼き上げキャッシュ管理
 // ==========================================
 export async function preloadBgm(statusEl) {
   for (const url of BGM_CANDIDATES) {
@@ -109,7 +128,7 @@ export async function preloadBgm(statusEl) {
       if (res.ok) {
         bgmRawBytes = await res.arrayBuffer();
         if (statusEl) {
-          statusEl.textContent = '🎵 全4曲BGM準備OK（つりばし / スタジアム / ハイウェイ / 宇宙）';
+          statusEl.textContent = '🎵 全12コースBGM完備！（つりばし外部曲＋内蔵8曲）';
           statusEl.style.color = '#15803d';
         }
         return;
@@ -117,58 +136,52 @@ export async function preloadBgm(statusEl) {
     } catch (_) {}
   }
   if (statusEl) {
-    statusEl.textContent = '🎵 内蔵3曲BGM準備OK（スタジアム / ハイウェイ / うちゅうきち）';
+    statusEl.textContent = '🎵 内蔵8曲BGM完備！（全コース対応／つりばし曲未配置）';
     statusEl.style.color = '#0369a1';
   }
 }
 
-async function ensureStadiumBuffer() {
-  if (stadiumBuffer) return stadiumBuffer;
-  if (stadiumPromise) return stadiumPromise;
-  stadiumPromise = buildStadiumBgmBuffer(audioCtx).then((buf) => {
-    stadiumBuffer = buf;
-    return buf;
-  }).catch(() => {
-    stadiumPromise = null;
-    return null;
-  });
-  return stadiumPromise;
-}
+async function ensureSynthBuffer(bgmId) {
+  const builder = SYNTH_BUILDERS[bgmId];
+  if (!builder || !audioCtx) return null;
 
-async function ensureSpaceBuffer() {
-  if (spaceBuffer) return spaceBuffer;
-  if (spacePromise) return spacePromise;
-  spacePromise = buildSpaceBgmBuffer(audioCtx).then((buf) => {
-    spaceBuffer = buf;
-    return buf;
-  }).catch(() => {
-    spacePromise = null;
-    return null;
-  });
-  return spacePromise;
-}
+  if (synthBuffers.has(bgmId)) {
+    const cached = synthBuffers.get(bgmId);
+    // 最近使った順に更新
+    synthBuffers.delete(bgmId);
+    synthBuffers.set(bgmId, cached);
+    return cached;
+  }
+  if (synthPromises.has(bgmId)) {
+    return synthPromises.get(bgmId);
+  }
 
-async function ensureHighwayBuffer() {
-  if (highwayBuffer) return highwayBuffer;
-  if (highwayPromise) return highwayPromise;
-  highwayPromise = buildHighwayBgmBuffer(audioCtx).then((buf) => {
-    highwayBuffer = buf;
+  const p = builder(audioCtx).then((buf) => {
+    synthPromises.delete(bgmId);
+    if (buf) {
+      if (synthBuffers.size >= MAX_CACHED_SYNTHS) {
+        const oldestKey = synthBuffers.keys().next().value;
+        if (oldestKey) synthBuffers.delete(oldestKey);
+      }
+      synthBuffers.set(bgmId, buf);
+    }
     return buf;
   }).catch(() => {
-    highwayPromise = null;
+    synthPromises.delete(bgmId);
     return null;
   });
-  return highwayPromise;
+
+  synthPromises.set(bgmId, p);
+  return p;
 }
 
 // カウントダウン中に裏で事前焼き上げしてGO!!と同時再生！
 export function prepareBgmForCourse(course) {
   if (!course || !course.bgmId) return;
+  if (!SYNTH_BUILDERS[course.bgmId]) return;
   initAudio();
   if (!audioCtx) return;
-  if (course.bgmId === 'happy_stadium') ensureStadiumBuffer();
-  else if (course.bgmId === 'space_base') ensureSpaceBuffer();
-  else if (course.bgmId === 'sapphire_highway') ensureHighwayBuffer();
+  ensureSynthBuffer(course.bgmId);
 }
 
 export function stopBgm(fadeSec = 0.25) {
@@ -210,16 +223,8 @@ export async function startBgmForCourse(course) {
     let loopStart = 0;
     let loopEnd = 0;
 
-    if (course.bgmId === 'happy_stadium') {
-      playBuffer = await ensureStadiumBuffer();
-      if (myToken !== bgmToken || !playBuffer) return;
-      loopEnd = playBuffer.duration;
-    } else if (course.bgmId === 'space_base') {
-      playBuffer = await ensureSpaceBuffer();
-      if (myToken !== bgmToken || !playBuffer) return;
-      loopEnd = playBuffer.duration;
-    } else if (course.bgmId === 'sapphire_highway') {
-      playBuffer = await ensureHighwayBuffer();
+    if (SYNTH_BUILDERS[course.bgmId]) {
+      playBuffer = await ensureSynthBuffer(course.bgmId);
       if (myToken !== bgmToken || !playBuffer) return;
       loopEnd = playBuffer.duration;
     } else if (course.bgmId === 'kurayami') {
@@ -302,46 +307,25 @@ async function ensureCrowdBakedBuffer() {
     src.buffer = rawBuf;
 
     const filtA = offCtx.createBiquadFilter();
-    filtA.type = 'bandpass';
-    filtA.frequency.value = 680;
-    filtA.Q.value = 1.8;
-
+    filtA.type = 'bandpass'; filtA.frequency.value = 680; filtA.Q.value = 1.8;
     const filtB = offCtx.createBiquadFilter();
-    filtB.type = 'bandpass';
-    filtB.frequency.value = 1420;
-    filtB.Q.value = 2.0;
+    filtB.type = 'bandpass'; filtB.frequency.value = 1420; filtB.Q.value = 2.0;
 
-    const gA = offCtx.createGain();
-    gA.gain.value = 0.55;
-    const gB = offCtx.createGain();
-    gB.gain.value = 0.42;
+    const gA = offCtx.createGain(); gA.gain.value = 0.55;
+    const gB = offCtx.createGain(); gB.gain.value = 0.42;
 
-    const lfo1 = offCtx.createOscillator();
-    lfo1.type = 'sine';
-    lfo1.frequency.value = 0.5;
-    const d1 = offCtx.createGain();
-    d1.gain.value = 105;
-    lfo1.connect(d1);
-    d1.connect(filtA.frequency);
+    const lfo1 = offCtx.createOscillator(); lfo1.type = 'sine'; lfo1.frequency.value = 0.5;
+    const d1 = offCtx.createGain(); d1.gain.value = 105;
+    lfo1.connect(d1); d1.connect(filtA.frequency);
 
-    const lfo2 = offCtx.createOscillator();
-    lfo2.type = 'sine';
-    lfo2.frequency.value = 0.75;
-    const d2 = offCtx.createGain();
-    d2.gain.value = 165;
-    lfo2.connect(d2);
-    d2.connect(filtB.frequency);
+    const lfo2 = offCtx.createOscillator(); lfo2.type = 'sine'; lfo2.frequency.value = 0.75;
+    const d2 = offCtx.createGain(); d2.gain.value = 165;
+    lfo2.connect(d2); d2.connect(filtB.frequency);
 
-    src.connect(filtA);
-    src.connect(filtB);
-    filtA.connect(gA);
-    filtB.connect(gB);
-    gA.connect(offCtx.destination);
-    gB.connect(offCtx.destination);
-
-    src.start(0);
-    lfo1.start(0);
-    lfo2.start(0);
+    src.connect(filtA); src.connect(filtB);
+    filtA.connect(gA); filtB.connect(gB);
+    gA.connect(offCtx.destination); gB.connect(offCtx.destination);
+    src.start(0); lfo1.start(0); lfo2.start(0);
 
     const rendered = await offCtx.startRendering();
     const rData = rendered.getChannelData(0);
@@ -351,9 +335,7 @@ async function ensureCrowdBakedBuffer() {
     const finalBuf = audioCtx.createBuffer(1, loopSamples, sr);
     const out = finalBuf.getChannelData(0);
 
-    for (let i = 0; i < loopSamples; i++) {
-      out[i] = rData[startOffset + i] || 0;
-    }
+    for (let i = 0; i < loopSamples; i++) out[i] = rData[startOffset + i] || 0;
     const fadeLen = Math.floor(0.2 * sr);
     for (let i = 0; i < fadeLen; i++) {
       const t = i / fadeLen;
@@ -367,9 +349,7 @@ async function ensureCrowdBakedBuffer() {
       if (a > maxPeak) maxPeak = a;
     }
     const norm = maxPeak > 0.0001 ? 0.55 / maxPeak : 1.0;
-    for (let i = 0; i < loopSamples; i++) {
-      out[i] *= norm;
-    }
+    for (let i = 0; i < loopSamples; i++) out[i] *= norm;
 
     crowdBakedBuffer = finalBuf;
     return crowdBakedBuffer;
@@ -415,7 +395,7 @@ export async function startCrowdSe() {
   initAudio();
   if (!audioCtx || !masterBus || myToken !== crowdToken) return;
 
-  ensureStadiumBuffer();
+  ensureSynthBuffer('happy_stadium');
 
   try {
     const buf = await ensureCrowdBakedBuffer();
@@ -452,7 +432,7 @@ export function boostCrowdSe() {
 }
 
 // ==========================================
-// 3. 効果音シンセ（金属衝突音・電光看板スパーク衝突音を追加！）
+// 3. 効果音シンセ（自動disconnectで完全クリーン）
 // ==========================================
 function playTone(freq, endFreq, duration, type = 'square', vol = 0.12, delay = 0) {
   if (!soundEnabled) return;
@@ -542,13 +522,11 @@ export const sfx = {
     playTone(480, 1200, 0.22, 'triangle', 0.11, 0.07);
   },
   bump: () => playTone(140, 60, 0.15, 'sawtooth', 0.13),
-  // 街灯・ゲート柱・ビルにぶつかった時の硬い金属＆コンクリート音「ゴンッ・ガンッ！」
   metalHit: () => {
     playTone(185, 68, 0.16, 'sawtooth', 0.15, 0.00);
     playTone(640, 310, 0.13, 'triangle', 0.12, 0.00);
     playNoiseBurst(0.12, 0.16, 2200);
   },
-  // 青黒いLED矢印電光看板にぶつかった時の「ガシャン・バチッ！」音
   electricHit: () => {
     playTone(210, 75, 0.17, 'sawtooth', 0.15, 0.00);
     playTone(1180, 420, 0.11, 'square', 0.09, 0.02);
