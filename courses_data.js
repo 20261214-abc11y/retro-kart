@@ -1,5 +1,5 @@
 // ==========================================
-// 全4カップ・全12コースのデータ定義・共通ユーティリティ
+// 全4カップ・全12コースのデータ定義・共通ユーティリティ（全12コースBGM完備！）
 // ==========================================
 
 export const WORLD_SIZE = 320;
@@ -66,7 +66,7 @@ export const COURSES = [
     shortDesc: '青空の下を気持ちよく駆ける基本サーキット',
     theme: 'circuit',
     offroadType: 'grass',
-    bgmId: null,
+    bgmId: 'pocket_circuit',
     hasCrowdSe: false,
     skyColor: '#57c1ff',
     fogColor: '#7dd3fc',
@@ -97,7 +97,7 @@ export const COURSES = [
     shortDesc: '木漏れ日と巨木・キノコをすり抜ける森の道',
     theme: 'forest',
     offroadType: 'grass',
-    bgmId: null,
+    bgmId: 'emerald_forest',
     hasCrowdSe: false,
     skyColor: '#78e0b8',
     fogColor: '#a7f3d0',
@@ -163,7 +163,7 @@ export const COURSES = [
     shortDesc: '回る風車と花畑が広がる爽やかな大草原',
     theme: 'meadow',
     offroadType: 'grass',
-    bgmId: null,
+    bgmId: 'soyokaze_meadow',
     hasCrowdSe: false,
     skyColor: '#60c8ff',
     fogColor: '#bae6fd',
@@ -194,7 +194,7 @@ export const COURSES = [
     shortDesc: '虹の架かる雨上がり！クネクネ連続S字＆ヘアピン',
     theme: 'circuit2',
     offroadType: 'grass',
-    bgmId: null,
+    bgmId: 'pocket_circuit',
     hasCrowdSe: false,
     skyColor: '#3b82f6',
     fogColor: '#93c5fd',
@@ -226,7 +226,7 @@ export const COURSES = [
     shortDesc: '雪だるまだらけの広場と道端をすり抜ける銀世界！',
     theme: 'snow',
     offroadType: 'grass',
-    bgmId: null,
+    bgmId: 'yukidama_snowfield',
     hasCrowdSe: false,
     skyColor: '#bae6fd',
     fogColor: '#e0f2fe',
@@ -268,7 +268,7 @@ export const COURSES = [
     shortDesc: '高原に続く連続ジグザグ！ドリフト連発の快感',
     theme: 'circuit3',
     offroadType: 'grass',
-    bgmId: null,
+    bgmId: 'pocket_circuit',
     hasCrowdSe: false,
     skyColor: '#38bdf8',
     fogColor: '#bae6fd',
@@ -338,7 +338,7 @@ export const COURSES = [
     shortDesc: '雄大な連山を望む茜色の宝石湖！水しぶきを上げて走ろう',
     theme: 'lake',
     offroadType: 'grass',
-    bgmId: null,
+    bgmId: 'ruby_lake',
     hasCrowdSe: false,
     skyColor: '#f43f5e',
     fogColor: '#fda4af',
@@ -388,10 +388,9 @@ export const COURSES = [
     roadWidth: 96,
     curbWidth: 112,
     boostIndices: [18, 125, 225],
-    // コース内の青黒いLED矢印電光看板2基（当たり判定あり！）
     arrowBoardSpecs: [
-      { index: 34, side: 1, dir: 'left' },    // 北東左カーブ外側の青い左矢印
-      { index: 146, side: -1, dir: 'right' }, // 中央JCT右折カーブ外側の青い右矢印
+      { index: 34, side: 1, dir: 'left' },
+      { index: 146, side: -1, dir: 'right' },
     ],
     controlPoints: [
       [850, 680], [850, 290], [780, 140], [520, 130], [240, 145],
@@ -406,7 +405,7 @@ export const COURSES = [
     name: 'うちゅうきち',
     icon: '🚀',
     difficulty: '★★★',
-    shortDesc: '曲がり角多めの宇宙基地エリアと青い地球が見える月エリア！',
+    shortDesc: '曲がり角多めの宇宙基地エリアとリアルな地球が見える月エリア！',
     theme: 'space',
     offroadType: 'grass',
     bgmId: 'space_base',
@@ -443,7 +442,7 @@ export const COURSES = [
     shortDesc: '唯一の★4！サーキット1・2・3のすべてを合わせ盛りした最終試練',
     theme: 'circuit',
     offroadType: 'grass',
-    bgmId: null,
+    bgmId: 'pocket_circuit',
     hasCrowdSe: false,
     skyColor: '#57c1ff',
     fogColor: '#7dd3fc',
